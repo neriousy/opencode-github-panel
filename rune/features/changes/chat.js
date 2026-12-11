@@ -26,26 +26,7 @@ async function attachDiff(app, file, staged) {
     const clipped =
         text.length > LIMIT ? `${text.slice(0, LIMIT)}\n… (${text.length - LIMIT} more characters omitted)` : text;
     const label = file.path.split("/").pop() || file.path;
-    quote(app, { label, subject: `the diff of ${file.path} ${where}`, text: clipped });
-}
-
-/**
- * @param {GhPanel.App} app
- * @param {{ label: string, subject: string, text: string }} context
- */
-function quote(app, context) {
-    const Composer = app.ctx.GetService("Composer");
-    const Toast = app.ctx.GetService("Toast");
-    if (!Composer.Quotable()) {
-        Toast.Error(app.t("changes.noComposer"));
-        return;
-    }
-    Composer.AttachQuote({ text: context.text, label: context.label, source: context.subject });
-    if (Composer.Text().trim() === "") {
-        Composer.SetText(app.t("changes.promptDiff"));
-    }
-    Composer.Focus();
-    Toast.Success(app.t("changes.attached", { label: context.label }));
+    require("../work.js").attach(app, { label, subject: `the diff of ${file.path} ${where}`, text: clipped }, app.t("changes.promptDiff"));
 }
 
 module.exports = { attachDiff };

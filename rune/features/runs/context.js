@@ -63,19 +63,7 @@ function sessionTitle(text) {
  * @param {string} [prompt]
  */
 function attach(app, context, prompt) {
-    const Composer = app.ctx.GetService("Composer");
-    const Toast = app.ctx.GetService("Toast");
-    if (!Composer.Quotable()) {
-        Toast.Error(app.t("runs.noComposer"));
-        return false;
-    }
-    Composer.AttachQuote({ text: context.text, label: context.label, source: context.subject, focus: true });
-    if (prompt !== undefined && Composer.Text().trim() === "") {
-        Composer.SetText(prompt);
-    }
-    Composer.Focus();
-    Toast.Success(app.t("runs.attached", { label: context.label }));
-    return true;
+    return require("../work.js").attach(app, context, prompt);
 }
 
 /** Text cut to a size, saying how much was left out. @param {string} text @param {number} [limit] */

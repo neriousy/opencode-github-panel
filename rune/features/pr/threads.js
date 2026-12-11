@@ -22,7 +22,7 @@ function keyOf(item) {
  * Sends a reply to `thread`.
  * @param {GhPanel.App} app
  * @param {GhPanel.Item} item
- * @param {Data.Thread} thread
+ * @param {GhPanel.ReviewThread} thread
  * @param {string} body
  * @param {() => void} done
  */
@@ -43,7 +43,7 @@ function reply(app, item, thread, body, done) {
  * Resolves or unresolves `thread`.
  * @param {GhPanel.App} app
  * @param {GhPanel.Item} item
- * @param {Data.Thread} thread
+ * @param {GhPanel.ReviewThread} thread
  */
 function resolve(app, item, thread) {
     task.spawn(async () => {
@@ -112,7 +112,7 @@ function agentMenu(app, item, thread) {
  * One review thread: its place, hunk, comments, reply box and resolve.
  * @param {GhPanel.App} app
  * @param {GhPanel.Item} item
- * @param {Data.Thread} thread
+ * @param {GhPanel.ReviewThread} thread
  * @param {ReturnType<typeof Folds.of>} folds
  * @returns {UiNode}
  */
@@ -331,7 +331,7 @@ function threadView(app, item, thread, folds) {
 /**
  * One comment of a thread: its author, when, and its text.
  * @param {GhPanel.App} app
- * @param {Data.Thread["comments"][number]} comment
+ * @param {GhPanel.ReviewThread["comments"][number]} comment
  * @param {ReturnType<typeof Folds.of>} folds
  */
 function comment(app, comment, folds) {
@@ -350,11 +350,12 @@ function comment(app, comment, folds) {
  * @param {GhPanel.App} app
  * @param {View} view
  * @param {GhPanel.Item} item
+ * @param {ReturnType<typeof Folds.of>} [shared] the item tab's folds, so Fold all folds threads too
  * @returns {UiNode[]}
  */
-function extras(app, view, item) {
+function extras(app, view, item, shared) {
     const entry = Data.reviews(app, item);
-    const folds = Folds.of(app, `threads:${keyOf(item)}`);
+    const folds = shared === undefined ? Folds.of(app, `threads:${keyOf(item)}`) : shared;
     const nodes = [];
     const threads = entry.data === undefined || entry.data === null ? [] : [...entry.data.threads];
     threads.sort((a, b) => (a.comments[0] === undefined ? "" : a.comments[0].created).localeCompare(b.comments[0] === undefined ? "" : b.comments[0].created));

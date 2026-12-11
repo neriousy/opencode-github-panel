@@ -16,12 +16,16 @@ declare namespace GhPanel {
         t: (key: string, params?: Record<string, any>) => string;
         /** Signals that ask the host to redraw: bump one after changing what a render reads. */
         signals: Signals;
+        /** Asks for a redraw, as `signals.changed.Fire()`: the short form features call. */
+        refresh(): void;
     }
 
     /** A signal this plugin fires, narrowed to what the modules use. */
     interface FireSignal {
         Fire(): void;
         Version(): number;
+        /** Runs `listener` on every fire; the returned connection disconnects it. */
+        Connect(listener: () => void): Connection;
     }
 
     interface Signals {
@@ -130,9 +134,41 @@ declare namespace GhPanel {
         issueMine?: boolean;
         /** Whether the session header shows the branch chip. */
         headerChip: boolean;
+        /** The preset each list opens with: a preset id such as "open", "mine" or "review". */
+        prPreset?: string;
+        issuePreset?: string;
+        /** Searches the user saved as presets, per repository and list. */
+        savedSearches?: SavedSearch[];
+        /** When each list was last looked at, by `repo:kind`, in epoch milliseconds. */
+        seen?: Record<string, number>;
+        /** The sort of each list, by kind ("pr" or "issue"): a GitHub `sort:` value such as `created-desc`. */
+        listSort?: Record<string, string>;
+        /** One-line rows in the pull request and issue lists. */
         compactRows?: boolean;
+        /** Long comments, bot comments and resolved threads start folded in item tabs. */
         foldItems?: boolean;
+        /** Comment texts the user reuses, per repository. */
+        savedReplies?: SavedReplyValue[];
+        /** The triage rules last used, by repository. */
+        triageRules?: Record<string, string>;
+        /** The issue each branch was started for, by `repo:branch`. */
+        issueBranches?: Record<string, number>;
+        /** New pull requests start as drafts. */
+        prDraft?: boolean;
         [key: string]: any;
+    }
+
+    interface SavedSearch {
+        id: string;
+        repo: string;
+        kind: "pr" | "issue";
+        name: string;
+        query: string;
+    }
+
+    interface SavedReplyValue extends SavedReply {
+        id: string;
+        repo: string;
     }
 
     type TabTarget =
@@ -160,9 +196,13 @@ declare namespace GhPanel {
         /** Opens a page over the tabs (inbox, runs, activity, board). */
         showPage(page: string): void;
         closePage(): void;
-        /** Opens an issue or pull request in a tab of its own. */
-        openItem(item: { repo: string; number: number; kind?: ItemKind }): void;
-        openRun(run: { repo: string; id: number }): void;
+        /**
+         * Opens an issue or pull request in a tab of its own, on `section` when one is asked
+         * for (a check chip opens Checks, a `/files` link opens Files).
+         */
+        openItem(item: { repo: string; number: number; kind?: ItemKind; section?: ItemSection }): void;
+        /** Opens a workflow run's tab, on `job` when one is asked for. */
+        openRun(run: { repo: string; id: number; job?: number }): void;
         openCommit(commit: { repo: string; sha: string }): void;
         openActivity(): void;
         openBoard(): void;
@@ -177,6 +217,26 @@ declare namespace GhPanel {
         parseTab(instance: string): TabTarget | undefined;
         /** This panel's id: `main`. */
         panelId: string;
+        /**
+         * The section or job a call asked the tab to show, consumed by the first render (or
+         * focus) that reads it.
+         */
+        focus(instance: string): NavFocus | undefined;
+        /** Applies a focus request when the host reports that a tab was selected. */
+        focusers: Record<string, (instance: string, target: TabTarget, want: NavFocus) => void>;
+    }
+
+    type ItemSection = "conversation" | "files" | "checks";
+
+    interface NavFocus {
+        section?: ItemSection;
+        job?: number;
+    }
+
+    interface ProjectRef {
+        id: string;
+        /** The root checkout's folder. */
+        root: string;
     }
 
     interface Repo {
@@ -204,6 +264,19 @@ declare namespace GhPanel {
         pulls(): Pulls | undefined;
         /** Reads the overview now (for a command that needs the repository). */
         overviewNow(): Promise<Overview | null>;
+        /**
+         * The pull request a branch stands for: its open one, else its last finished one while
+         * the branch still points at that pull request's head. The default branch never shows one.
+         */
+        pullFor(pulls: Pulls | undefined, branch: string | null | undefined, tip?: string | null, defaultBranch?: string | null): PullRequest | undefined;
+        /**
+         * The project this session's folder belongs to, read from its server, when the folder is
+         * a linked worktree of another checkout: `{ id, root }` (the project id and the root
+         * checkout). Undefined in the root checkout or without a server answer.
+         */
+        project(): Promise<ProjectRef | undefined>;
+        /** The linked worktree read by `project()`, once known; cheap enough for a render. */
+        worktree(): ProjectRef | undefined;
         refresh(): void;
         invalidatePulls(): void;
     }

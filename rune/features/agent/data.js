@@ -7,75 +7,6 @@ const format = require("../../format.js");
 const STALE_MS = 30_000;
 
 /**
- * @typedef {Object} AgentPayload
- * @property {string} [body]
- * @property {"completed"|"not_planned"|"duplicate"} [reason]
- * @property {number} [duplicateOf]
- * @property {string[]} [add]
- * @property {string[]} [remove]
- * @property {number} [commentId]
- * @property {string} [command]
- */
-
-/**
- * @typedef {Object} AgentResult
- * @property {number} [commentId]
- * @property {string} [url]
- * @property {"completed"|"not_planned"|"duplicate"} [reason]
- * @property {string[]} [added]
- * @property {string[]} [removed]
- * @property {boolean} [noop]
- */
-
-/**
- * @typedef {Object} AgentAction
- * @property {string} id
- * @property {string} sessionID
- * @property {string} batch
- * @property {string} repo
- * @property {number} number
- * @property {"issue"|"pr"|null} item
- * @property {string} title
- * @property {"comment"|"close"|"reopen"|"label"|"assign"|"uncomment"|"other"} kind
- * @property {AgentPayload} payload
- * @property {string} note
- * @property {"proposed"|"approved"|"running"|"done"|"failed"|"skipped"|"undone"} status
- * @property {string|null} error
- * @property {AgentResult|null} result
- * @property {"tool"|"shell"|"user"} source
- * @property {string|null} undoOf
- * @property {string|null} undoneBy
- * @property {boolean} [edited]
- * @property {AgentPayload} [original]
- * @property {number} [round]
- * @property {number} createdAt
- * @property {number} updatedAt
- */
-
-/**
- * @typedef {Object} AgentTriage
- * @property {string} repo
- * @property {"issue"|"pr"} kind
- * @property {string|null} query
- * @property {number[]} numbers
- * @property {string} rules
- * @property {{name: string, body: string}[]} replies
- * @property {number} batch
- * @property {number} total
- * @property {number} round
- * @property {number[]} reviewed
- * @property {number} checkedAt
- * @property {number} createdAt
- */
-
-/**
- * @typedef {Object} AgentQueue
- * @property {boolean} auto
- * @property {AgentAction[]} actions
- * @property {AgentTriage} [triage]
- */
-
-/**
  * @typedef {Object} TriageProgress
  * @property {number} reviewed
  * @property {number} total
@@ -96,7 +27,7 @@ function queueKey(sessionID) {
  * A session's agent actions and triage run, cached like the Electron queries did.
  * @param {GhPanel.App} app
  * @param {string} sessionID
- * @returns {GhPanel.QueryEntry<AgentQueue>}
+ * @returns {GhPanel.QueryEntry<GhPanel.AgentQueue>}
  */
 function queue(app, sessionID) {
     return app.store.query(
@@ -114,7 +45,7 @@ function invalidate(app, sessionID) {
     app.store.invalidate(queueKey(sessionID));
 }
 
-/** What an action does, as the activity page, the banner and the pill say it. @param {GhPanel.App} app @param {AgentAction} action */
+/** What an action does, as the activity page, the banner and the pill say it. @param {GhPanel.App} app @param {GhPanel.AgentAction} action */
 function describeAction(app, action) {
     const payload = action.payload;
     /** @param {string[] | undefined} list @param {string} mark */
@@ -144,23 +75,23 @@ function describeAction(app, action) {
         .join(" · ");
 }
 
-/** @param {AgentAction[]} actions */
+/** @param {GhPanel.AgentAction[]} actions */
 function counts(actions) {
-    /** @param {AgentAction["status"]} status */
+    /** @param {GhPanel.AgentAction["status"]} status */
     const of = (status) => actions.filter((action) => action.status === status).length;
     return { proposed: of("proposed"), running: of("running") + of("approved"), done: of("done"), failed: of("failed") };
 }
 
 /**
  * A triage run's progress: items the agent reviewed of the total, and the user's decisions on its proposals.
- * @param {AgentTriage} triage
- * @param {AgentAction[]} actions
+ * @param {GhPanel.AgentTriage} triage
+ * @param {GhPanel.AgentAction[]} actions
  * @returns {TriageProgress}
  */
 function triageProgress(triage, actions) {
     const mine = actions.filter((action) => action.round !== undefined && action.source === "tool");
     const reviewed = new Set([...triage.reviewed, ...mine.map((action) => action.number)]).size;
-    /** @param {...AgentAction["status"]} statuses */
+    /** @param {...GhPanel.AgentAction["status"]} statuses */
     const of = (...statuses) => mine.filter((action) => statuses.includes(action.status)).length;
     return {
         reviewed,
@@ -171,7 +102,7 @@ function triageProgress(triage, actions) {
     };
 }
 
-/** The action that reverts a done one, or undefined when it cannot be reverted for certain. @param {AgentAction} action */
+/** The action that reverts a done one, or undefined when it cannot be reverted for certain. @param {GhPanel.AgentAction} action */
 function undoFor(action) {
     if (action.status !== "done" || action.undoOf || action.undoneBy || (action.result !== null && action.result.noop)) {
         return undefined;

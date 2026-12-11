@@ -5,23 +5,6 @@ const ui = require("@opencode/ui");
 const widgets = require("../../widgets.js");
 const Data = require("./data.js");
 
-/**
- * A branch as the server reports it (src/schemas.ts Branch).
- * @typedef {{
- *   name: string,
- *   remote: boolean,
- *   current: boolean,
- *   upstream: string | null,
- *   ahead: number,
- *   behind: number,
- *   gone: boolean,
- *   sha: string,
- *   date: number,
- *   subject: string,
- *   worktree?: string
- * }} Branch
- */
-
 const DIALOG = "branches-cleanup";
 const ROW_H = 30;
 
@@ -44,7 +27,7 @@ const ROW_H = 30;
  * one with an open pull request, nor one checked out in another worktree (git refuses to delete
  * it; removing the worktree comes first).
  * @param {{
- *   branches: readonly Branch[],
+ *   branches: readonly GhPanel.Branch[],
  *   current: string | null,
  *   base: string | null,
  *   merged: readonly string[],
@@ -76,7 +59,7 @@ function candidates(input) {
     });
 }
 
-/** @param {Branch} branch @param {GhPanel.PullRequest | undefined} pr @returns {CleanupCandidate["risk"]} */
+/** @param {GhPanel.Branch} branch @param {GhPanel.PullRequest | undefined} pr @returns {CleanupCandidate["risk"]} */
 function riskOf(branch, pr) {
     if (branch.ahead > 0) return "unpushed";
     const published = branch.upstream !== null && !branch.gone;

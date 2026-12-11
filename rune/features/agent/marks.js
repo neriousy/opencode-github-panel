@@ -6,7 +6,6 @@ const ui = require("@opencode/ui");
 const data = require("./data.js");
 const edit = require("./edit.js");
 
-/** @typedef {import("./data.js").AgentAction} AgentAction */
 
 // Items whose proposed comment shows in full in this window.
 const expanded = new Set();
@@ -41,7 +40,7 @@ function itemBanner(app, view, repo, number) {
  * @param {GhPanel.App} app
  * @param {View} view
  * @param {string} sessionID
- * @param {AgentAction} action
+ * @param {GhPanel.AgentAction} action
  */
 function dock(app, view, sessionID, action) {
     const open = expanded.has(action.id);

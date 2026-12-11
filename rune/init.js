@@ -33,6 +33,7 @@ module.exports = plugin.defineWindow((ctx) => {
         nav,
         t: (key, params) => I18n.T(key, params),
         signals,
+        refresh: () => signals.changed.Fire(),
     };
 
     for (const feature of Features) {

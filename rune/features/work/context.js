@@ -7,9 +7,7 @@ const FILES = 300;
 
 /**
  * @typedef {{ label: string, subject: string, text: string }} Context
- * @typedef {{ author: string, state: string, body: string }} Review
- * @typedef {{ path: string, line: number | null, resolved: boolean, outdated: boolean, comments: { author: string, body: string, hunk?: string | null }[] }} Thread
- * @typedef {{ reviews?: { reviews: Review[], threads: Thread[] }, files?: { status: string, path: string, additions: number, deletions: number }[] }} Extra
+ * @typedef {{ reviews?: GhPanel.Reviews, files?: GhPanel.ChangedFile[] }} Extra
  */
 
 /** An issue or pull request with its conversation, review state and changed files, as Markdown for the agent. @param {GhPanel.Item} item @param {Extra} [extra] @returns {Context} */
@@ -68,7 +66,7 @@ function itemContext(item, extra) {
     };
 }
 
-/** @param {Thread} thread */
+/** @param {GhPanel.ReviewThread} thread */
 function threadLines(thread) {
     const hunk = (thread.comments[0]?.hunk ?? "").split("\n").slice(-6).join("\n");
     return [

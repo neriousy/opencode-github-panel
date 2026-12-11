@@ -25,13 +25,15 @@ function keyOf(item) {
  * @param {GhPanel.App} app
  * @param {View} view
  * @param {GhPanel.Item} item
+ * @param {ReturnType<typeof Folds.of>} [folds] the item tab's conversation folds, shared with the threads
  * @returns {UiNode | null}
  */
-function section(app, view, item) {
+function section(app, view, item, folds) {
     const entry = Data.files(app, item);
     const reviewsEntry = Data.reviews(app, item);
     const draftsEntry = Data.drafts(app, item);
     const head = Data.headOf(item);
+    const threads = folds === undefined ? Folds.of(app, `threads:${keyOf(item)}`) : folds;
     const version = [
         State.version(app),
         entry.version,
@@ -43,9 +45,9 @@ function section(app, view, item) {
         app.store.version(),
         app.prefs.version(),
         Folds.of(app, `files:${keyOf(item)}`, true).version(),
-        Folds.of(app, `threads:${keyOf(item)}`).version(),
+        threads.version(),
     ].join(":");
-    return view.Memo(`ghp-pr-files-${item.repo}-${item.number}`, version, () => build(app, view, item, entry, reviewsEntry));
+    return view.Memo(`ghp-pr-files-${item.repo}-${item.number}`, version, () => build(app, view, item, entry, reviewsEntry, threads));
 }
 
 /** @param {GhPanel.App} app @param {GhPanel.Item} item */
@@ -57,10 +59,11 @@ function retry(app, item) {
  * @param {GhPanel.App} app
  * @param {View} view
  * @param {GhPanel.Item} item
- * @param {GhPanel.QueryEntry<Data.ChangedFile[]>} entry
- * @param {GhPanel.QueryEntry<Data.Reviews>} reviewsEntry
+ * @param {GhPanel.QueryEntry<GhPanel.ChangedFile[]>} entry
+ * @param {GhPanel.QueryEntry<GhPanel.Reviews>} reviewsEntry
+ * @param {ReturnType<typeof Folds.of>} threads
  */
-function build(app, view, item, entry, reviewsEntry) {
+function build(app, view, item, entry, reviewsEntry, threads) {
     if (item.kind !== "pr" || item.pr === null || item.pr === undefined) {
         return null;
     }
@@ -73,7 +76,6 @@ function build(app, view, item, entry, reviewsEntry) {
     const files = entry.data;
     const reviews = reviewsEntry.data;
     const folds = Folds.of(app, `files:${keyOf(item)}`, true);
-    const threads = Folds.of(app, `threads:${keyOf(item)}`);
     const viewed = Data.viewed(app, item);
     const draft = Data.draft(app, item);
     const rows = [];
@@ -107,7 +109,7 @@ function build(app, view, item, entry, reviewsEntry) {
     return ui.col({ key: "pr-files", w: "full", grow: 1, minH: 0, gap: 8, px: 10, pb: 12, scrollY: true }, rows);
 }
 
-/** @param {GhPanel.App} app @param {GhPanel.Item} item @param {Data.ChangedFile} file @param {Set<string>} viewed @param {Data.DraftComment[]} drafts */
+/** @param {GhPanel.App} app @param {GhPanel.Item} item @param {GhPanel.ChangedFile} file @param {Set<string>} viewed @param {GhPanel.DraftComment[]} drafts */
 function versionOf(app, item, file, viewed, drafts) {
     return [
         State.version(app),
@@ -121,7 +123,7 @@ function versionOf(app, item, file, viewed, drafts) {
 /**
  * How many files, how many viewed, and Collapse all.
  * @param {GhPanel.App} app
- * @param {Data.ChangedFile[]} files
+ * @param {GhPanel.ChangedFile[]} files
  * @param {number} viewed
  * @param {ReturnType<typeof Folds.of>} folds
  */
@@ -157,10 +159,10 @@ function summaryRow(app, files, viewed, folds) {
  * One changed file: its header with the Viewed box, and its diff, threads and draft comments.
  * @param {GhPanel.App} app
  * @param {GhPanel.Item} item
- * @param {Data.ChangedFile} file
- * @param {Data.ChangedFile[]} files
- * @param {Data.Reviews | undefined | null} reviews
- * @param {Data.DraftReview | undefined} draft
+ * @param {GhPanel.ChangedFile} file
+ * @param {GhPanel.ChangedFile[]} files
+ * @param {GhPanel.Reviews | undefined | null} reviews
+ * @param {GhPanel.DraftReview | undefined} draft
  * @param {Set<string>} viewed
  * @param {ReturnType<typeof Folds.of>} folds
  * @param {ReturnType<typeof Folds.of>} threads
@@ -264,10 +266,10 @@ function fileCard(app, item, file, files, reviews, draft, viewed, folds, threads
  * An open file: the native diff, its threads and draft comments, and the line comment box.
  * @param {GhPanel.App} app
  * @param {GhPanel.Item} item
- * @param {Data.ChangedFile} file
- * @param {Data.Thread[]} fileThreads
- * @param {Data.DraftComment[]} fileDrafts
- * @param {Data.DraftReview | undefined} draft
+ * @param {GhPanel.ChangedFile} file
+ * @param {GhPanel.ReviewThread[]} fileThreads
+ * @param {GhPanel.DraftComment[]} fileDrafts
+ * @param {GhPanel.DraftReview | undefined} draft
  * @param {ReturnType<typeof Folds.of>} threads
  */
 function body(app, item, file, fileThreads, fileDrafts, draft, threads) {
@@ -322,8 +324,8 @@ function body(app, item, file, fileThreads, fileDrafts, draft, threads) {
  * one added to the draft review.
  * @param {GhPanel.App} app
  * @param {GhPanel.Item} item
- * @param {Data.ChangedFile} file
- * @param {Data.DraftReview | undefined} draft
+ * @param {GhPanel.ChangedFile} file
+ * @param {GhPanel.DraftReview | undefined} draft
  * @param {ReturnType<typeof Folds.of>} folds
  */
 function commentBox(app, item, file, draft, folds) {

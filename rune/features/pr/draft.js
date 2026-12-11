@@ -166,7 +166,7 @@ function saveIfChanged(app, item, sessionID, createdAt, summary) {
  * The draft review bar above a pull request's files: its verdict, summary, submit and discard.
  * @param {GhPanel.App} app
  * @param {GhPanel.Item} item
- * @param {Data.ChangedFile[] | undefined} files
+ * @param {GhPanel.ChangedFile[] | undefined} files
  * @returns {UiNode | null}
  */
 function bar(app, item, files) {
@@ -389,7 +389,7 @@ function entry(app, item) {
  * whose line is no longer in the diff, which submitting moves into the summary.
  * @param {GhPanel.App} app
  * @param {GhPanel.Item} item
- * @param {Data.DraftComment} comment
+ * @param {GhPanel.DraftComment} comment
  * @param {ReturnType<typeof Folds.of>} folds
  * @param {boolean} [orphan]
  */

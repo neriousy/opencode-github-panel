@@ -8,9 +8,6 @@ const data = require("./data.js");
 const edit = require("./edit.js");
 const widgets = require("../../widgets.js");
 
-/** @typedef {import("./data.js").AgentAction} AgentAction */
-/** @typedef {import("./data.js").AgentQueue} AgentQueue */
-/** @typedef {import("./data.js").AgentTriage} AgentTriage */
 
 const TITLE = Object.freeze({ size: 12, weight: "medium", lineHeight: 18, color: "text-chrome", noWrap: true, truncate: true });
 const SMALL = Object.freeze({ size: 12, lineHeight: 18, color: "text-weak" });
@@ -249,7 +246,7 @@ function build(app, view, sessionID, version) {
  * The toolbar: auto-run for this session, a loader while reading, take back, refresh.
  * @param {GhPanel.App} app
  * @param {View} view
- * @param {GhPanel.QueryEntry<AgentQueue>} entry
+ * @param {GhPanel.QueryEntry<GhPanel.AgentQueue>} entry
  * @param {string} sessionID
  * @param {() => void} takeBack
  */
@@ -305,8 +302,8 @@ function toolbar(app, view, entry, sessionID, takeBack) {
 /**
  * The triage run at the top of its session's activity: what it goes through, its rules and how far it got.
  * @param {GhPanel.App} app
- * @param {AgentAction[]} actions
- * @param {AgentTriage} triage
+ * @param {GhPanel.AgentAction[]} actions
+ * @param {GhPanel.AgentTriage} triage
  */
 function triageHeader(app, actions, triage) {
     const progress = data.triageProgress(triage, actions);
@@ -380,7 +377,7 @@ function triageHeader(app, actions, triage) {
     ]);
 }
 
-/** The rules the run was given, trimmed. @param {AgentTriage} triage */
+/** The rules the run was given, trimmed. @param {GhPanel.AgentTriage} triage */
 function triageRules(triage) {
     return triage.rules.trim();
 }
@@ -388,8 +385,8 @@ function triageRules(triage) {
 /**
  * The proposed actions grouped the way the run made them: one group per batch in a triage run,
  * one group otherwise.
- * @param {AgentAction[]} actions
- * @param {AgentTriage | undefined} triage
+ * @param {GhPanel.AgentAction[]} actions
+ * @param {GhPanel.AgentTriage | undefined} triage
  */
 function proposalGroups(actions, triage) {
     const proposed = actions.filter((action) => action.status === "proposed");
@@ -400,7 +397,7 @@ function proposalGroups(actions, triage) {
     return rounds.map((round) => ({ round, list: proposed.filter((action) => action.round === round) }));
 }
 
-/** @param {AgentAction[]} actions */
+/** @param {GhPanel.AgentAction[]} actions */
 function sectionLists(actions) {
     const newest = (list) => [...list].sort((a, b) => b.updatedAt - a.updatedAt);
     return [
@@ -412,8 +409,8 @@ function sectionLists(actions) {
 }
 
 /**
- * @param {{ round: number | undefined, list: AgentAction[] }[]} groups
- * @param {{ id: string, title: string, open: boolean, list: AgentAction[] }[]} sections
+ * @param {{ round: number | undefined, list: GhPanel.AgentAction[] }[]} groups
+ * @param {{ id: string, title: string, open: boolean, list: GhPanel.AgentAction[] }[]} sections
  */
 function flatten(groups, sections) {
     /** @type {any[]} */
@@ -471,7 +468,7 @@ function renderRow(app, view, sessionID, item, active, decideIds) {
  * The header of a batch of proposals: its name and count, Skip all and Approve all.
  * @param {GhPanel.App} app
  * @param {View} view
- * @param {{ round: number | undefined, list: AgentAction[] }} group
+ * @param {{ round: number | undefined, list: GhPanel.AgentAction[] }} group
  * @param {(ids: string[], decision: "approve" | "skip") => void} decideIds
  */
 function groupHeader(app, view, group, decideIds) {
@@ -498,7 +495,7 @@ function groupHeader(app, view, group, decideIds) {
 
 /**
  * @param {GhPanel.App} app
- * @param {{ id: string, title: string, open: boolean, list: AgentAction[] }} section
+ * @param {{ id: string, title: string, open: boolean, list: GhPanel.AgentAction[] }} section
  */
 function sectionHeader(app, section) {
     const open = fold(section.id, section.open);
@@ -532,7 +529,7 @@ function sectionHeader(app, section) {
  * @param {GhPanel.App} app
  * @param {View} view
  * @param {string} sessionID
- * @param {AgentAction} action
+ * @param {GhPanel.AgentAction} action
  * @param {boolean} active
  * @param {(ids: string[], decision: "approve" | "skip") => void} decideIds
  */
@@ -578,7 +575,7 @@ function actionRow(app, view, sessionID, action, active, decideIds) {
 /**
  * The item and its status.
  * @param {GhPanel.App} app
- * @param {AgentAction} action
+ * @param {GhPanel.AgentAction} action
  */
 function rowLine(app, action) {
     const label = `${action.repo}#${action.number}`;
@@ -609,7 +606,7 @@ function rowLine(app, action) {
     return ui.row({ key: `${action.id}-line`, w: "full", gap: 8, align: "center" }, line);
 }
 
-/** @param {GhPanel.App} app @param {AgentAction} action */
+/** @param {GhPanel.App} app @param {GhPanel.AgentAction} action */
 function statusLabel(app, action) {
     if (action.status === "done" && action.result !== null && action.result.noop) {
         return app.t("activity.noop");
@@ -617,7 +614,7 @@ function statusLabel(app, action) {
     return app.t(`activity.status.${action.status}`);
 }
 
-/** @param {AgentAction} action */
+/** @param {GhPanel.AgentAction} action */
 function statusColor(action) {
     if (action.status === "done") {
         return "status-success";
@@ -641,7 +638,7 @@ function tag(text) {
 /**
  * The comment the action would post: three lines until clicked, then all of it.
  * @param {GhPanel.App} app
- * @param {AgentAction} action
+ * @param {GhPanel.AgentAction} action
  */
 function bodyView(app, action) {
     const open = openBodies.has(action.id);
@@ -677,7 +674,7 @@ function bodyView(app, action) {
  * @param {GhPanel.App} app
  * @param {View} view
  * @param {string} sessionID
- * @param {AgentAction} action
+ * @param {GhPanel.AgentAction} action
  * @param {(ids: string[], decision: "approve" | "skip") => void} decideIds
  */
 function buttons(app, view, sessionID, action, decideIds) {
@@ -754,14 +751,14 @@ function buttons(app, view, sessionID, action, decideIds) {
     return ui.row({ key: `${action.id}-buttons`, w: "full", gap: 4, align: "center", wrap: true, pt: 2 }, children);
 }
 
-/** @param {GhPanel.App} app @param {AgentAction} action */
+/** @param {GhPanel.App} app @param {GhPanel.AgentAction} action */
 function openItem(app, action) {
     app.nav.openItem({ repo: action.repo, number: action.number, kind: action.item === null ? undefined : action.item });
 }
 
 /**
  * @param {GhPanel.App} app
- * @param {GhPanel.QueryEntry<AgentQueue>} entry
+ * @param {GhPanel.QueryEntry<GhPanel.AgentQueue>} entry
  * @param {string} sessionID
  * @param {boolean} triage
  */

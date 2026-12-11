@@ -18,15 +18,33 @@ const MORE = 500;
 const ROW = 28;
 const META = Object.freeze({ size: 11, lineHeight: 16, color: "text-faint", noWrap: true, tabular: true, shrink: false });
 
+/** Each app's History state, so a link or commit row can reveal one. @type {WeakMap<GhPanel.App, { limit: number, selected?: string, reveal?: string, scrollTo?: number, scope?: string, cwd: string, data?: any[], busy?: string }>} */
+const states = new WeakMap();
+
 /**
  * The History view, with the selection, page size and scroll target kept between renders.
  * @param {GhPanel.App} app
  * @returns {GhPanel.ViewRenderer}
  */
 function createView(app) {
-    /** @type {{ limit: number, selected?: string, scrollTo?: number, scope?: string, cwd: string, data?: any[], busy?: string }} */
+    /** @type {{ limit: number, selected?: string, reveal?: string, scrollTo?: number, scope?: string, cwd: string, data?: any[], busy?: string }} */
     const state = { limit: INITIAL_LIMIT, cwd: "" };
+    states.set(app, state);
     return (view) => view.Memo("ghp-history", version(app, view), () => render(app, view, state));
+}
+
+/**
+ * Switches to History and selects a commit, scrolling its row into view once the log has it.
+ * @param {GhPanel.App} app
+ * @param {string} sha
+ */
+function reveal(app, sha) {
+    const state = states.get(app);
+    if (state === undefined) {
+        return;
+    }
+    state.reveal = sha;
+    app.nav.show("graph");
 }
 
 /** @param {GhPanel.App} app @param {View} view */
@@ -38,7 +56,7 @@ function version(app, view) {
 /**
  * @param {GhPanel.App} app
  * @param {View} view
- * @param {{ limit: number, selected?: string, scrollTo?: number, scope?: string, cwd: string, data?: any[], busy?: string }} state
+ * @param {{ limit: number, selected?: string, reveal?: string, scrollTo?: number, scope?: string, cwd: string, data?: any[], busy?: string }} state
  * @returns {any}
  */
 function render(app, view, state) {
@@ -51,7 +69,7 @@ function render(app, view, state) {
     if (state.scope !== undefined && state.scope !== scope) {
         state.scrollTo = 0;
     }
-    const data = historyData(app, state, cwd, scope, overview);
+    const data = historyData(app, state, cwd, scope);
     state.scope = scope;
 
     const children = [];
@@ -66,36 +84,19 @@ function render(app, view, state) {
 
 /**
  * The rows the graph shows for a scope. Rows stay on screen while another page or scope loads.
- *
- * Local scope asks git for the local branches and their upstreams, and git refuses the whole log
- * when one of those upstream refs was pruned (a deleted remote branch): the server then answers
- * with no commits. In that case the all-branches log is read and narrowed to the commits the
- * local tips and HEAD reach, so History still shows the user's own work.
  * @param {GhPanel.App} app
  * @param {{ limit: number, scope?: string, cwd: string, data?: any[] }} state
  * @param {string} cwd
  * @param {"current" | "local" | "all"} scope
- * @param {GhPanel.Overview | null | undefined} overview
  * @returns {{ commits?: any[], loading: boolean, error?: string, total: number, version: string }}
  */
-function historyData(app, state, cwd, scope, overview) {
-    /** @param {string} value */
-    const fetch = (value) => (rank) => app.rpc.call("log", { cwd, limit: state.limit, scope: value }, { rank });
-    const log = app.store.query(["history", "log", cwd, scope, state.limit], fetch(scope), { staleMs: 8_000 });
+function historyData(app, state, cwd, scope) {
+    const log = app.store.query(
+        ["history", "log", cwd, scope, state.limit],
+        (rank) => app.rpc.call("log", { cwd, limit: state.limit, scope }, { rank }),
+        { staleMs: 8_000 }
+    );
     let commits = log.data;
-    let loading = log.loading;
-    let error = log.error;
-    let total = commits === undefined ? 0 : commits.length;
-    let rev = `${log.version}:0`;
-    const empty = commits !== undefined ? commits.length === 0 : error !== undefined;
-    if (scope === "local" && empty && overview !== null && overview !== undefined && overview.head !== null) {
-        const all = app.store.query(["history", "log", cwd, "all", state.limit], fetch("all"), { staleMs: 8_000 });
-        commits = all.data === undefined ? undefined : localOnly(all.data, overview.head);
-        loading = loading || all.loading;
-        error = all.error === undefined ? error : all.error;
-        total = all.data === undefined ? 0 : all.data.length;
-        rev = `${log.version}:${all.version}`;
-    }
     if (commits === undefined && state.cwd === cwd) {
         commits = state.data;
     }
@@ -103,56 +104,7 @@ function historyData(app, state, cwd, scope, overview) {
         state.data = commits;
         state.cwd = cwd;
     }
-    return { commits, loading, error, total, version: rev };
-}
-
-/**
- * The commits reachable from HEAD and from the loaded local branch tips, in their topological order.
- * @param {any[]} commits
- * @param {string} head
- * @returns {any[]}
- */
-function localOnly(commits, head) {
-    const index = new Map();
-    for (const commit of commits) {
-        index.set(commit.hash, commit);
-    }
-    const locals = new Set();
-    const roots = [];
-    for (const commit of commits) {
-        for (const ref of commit.refs) {
-            if (ref.kind === "local") {
-                locals.add(ref.name);
-                roots.push(commit.hash);
-            }
-        }
-    }
-    for (const commit of commits) {
-        const upstream = commit.refs.some(
-            (ref) => ref.kind === "remote" && locals.has(ref.name.slice(ref.name.indexOf("/") + 1))
-        );
-        if (commit.hash === head || upstream) {
-            roots.push(commit.hash);
-        }
-    }
-    const reached = new Set();
-    while (roots.length > 0) {
-        const hash = roots.pop();
-        if (hash === undefined || reached.has(hash)) {
-            continue;
-        }
-        reached.add(hash);
-        const commit = index.get(hash);
-        if (commit === undefined) {
-            continue;
-        }
-        for (const parent of commit.parents) {
-            if (index.has(parent)) {
-                roots.push(parent);
-            }
-        }
-    }
-    return commits.filter((commit) => reached.has(commit.hash));
+    return { commits, loading: log.loading, error: log.error, total: commits === undefined ? 0 : commits.length, version: `${log.version}:0` };
 }
 
 /**
@@ -204,7 +156,7 @@ function scopeSwitch(app, scope) {
 
 /**
  * @param {GhPanel.App} app
- * @param {{ limit: number, selected?: string, scrollTo?: number, scope?: string, cwd: string, data?: any[], busy?: string }} state
+ * @param {{ limit: number, selected?: string, reveal?: string, scrollTo?: number, scope?: string, cwd: string, data?: any[], busy?: string }} state
  * @param {string} cwd
  * @param {string} scope
  * @param {{ commits?: any[], loading: boolean, error?: string, total: number, version: string }} data
@@ -221,7 +173,15 @@ function body(app, state, cwd, scope, data, overview, I18n) {
         }
         return widgets.loading("", "ghp-history-loading");
     }
-    const nodes = withWorktree(app, commits, overview);
+    let nodes = withWorktree(app, commits, overview);
+    if (state.reveal !== undefined) {
+        const at = nodes.findIndex((commit) => commit.hash === state.reveal);
+        if (at !== -1) {
+            state.selected = state.reveal;
+            state.scrollTo = at;
+            state.reveal = undefined;
+        }
+    }
     if (nodes.length === 0) {
         return ui.col({ key: "ghp-history-empty", w: "full", grow: 1 }, [widgets.empty(app.t("history.empty"), undefined, "history")]);
     }
@@ -677,4 +637,4 @@ function initials(name) {
         .join("");
 }
 
-module.exports = { createView };
+module.exports = { createView, reveal };

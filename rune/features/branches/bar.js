@@ -312,7 +312,7 @@ function stripNode(app, view, state, actions, data, overview) {
     ) {
         return null;
     }
-    const pr = Data.pullFor(pulls, overview.branch, overview.head, overview.defaultBranch);
+    const pr = app.repo.pullFor(pulls, overview.branch, overview.head, overview.defaultBranch);
     const ref = pr === undefined ? undefined : Data.itemRefOf(pr.url);
     const pending = pr !== undefined && pr.checks === "pending";
     const itemEntry = data.itemEntry(ref, pending ? 30_000 : 60_000);
@@ -434,7 +434,7 @@ function checksChip(app, pr, state, counts) {
             hover: "surface-hover",
             onPress: () => {
                 const ref = Data.itemRefOf(pr.url);
-                if (ref !== undefined) app.nav.openItem({ repo: ref.repo, number: ref.number, kind: "pr" });
+                if (ref !== undefined) app.nav.openItem({ repo: ref.repo, number: ref.number, kind: "pr", section: "checks" });
             },
         },
         [ui.text(text, { size: 12, lineHeight: 18, weight: "semibold", color: tone, noWrap: true })]
@@ -557,6 +557,15 @@ function nextAction(app, state, actions, data, overview, pr, ref, item, checkSta
     const unpushed = overview.upstream !== null ? overview.ahead : outgoing === undefined ? 0 : outgoing.unpushed.length;
     const cwd = overview.root;
     if (pr.state === "MERGED") {
+        // A linked worktree is finished by removing it; the root checkout by switching and deleting.
+        if (app.repo.worktree() !== undefined) {
+            return {
+                id: "finish",
+                label: app.t("branches.strip.finishWorktree"),
+                icon: "branches-branch",
+                run: () => actions.finishWorktree(cwd, overview, pr),
+            };
+        }
         if (overview.defaultBranch === null) return undefined;
         return {
             id: "finish",

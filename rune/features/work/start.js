@@ -18,9 +18,8 @@ let branchEditor = null;
 const starting = new Set();
 
 /**
- * @typedef {{ name: string, remote: boolean, current: boolean, worktree?: string }} Branch
  * @typedef {{ label: string, subject: string, text: string }} Context
- * @typedef {{ issue: { number: number, title: string, repo: string }, cwd: string, overview: GhPanel.Overview, locals: Branch[], project: { id: string, canonical: string } | undefined, name: string }} StartData
+ * @typedef {{ issue: { number: number, title: string, repo: string }, cwd: string, overview: GhPanel.Overview, locals: GhPanel.Branch[], project: { id: string, canonical: string } | undefined, name: string }} StartData
  * @typedef {{ place: "worktree" | "here", base: "default" | "current", changes: "carry" | "stash", agent: "session" | "chat" | "none", busy: boolean }} StartChoices
  * @typedef {{ data: StartData, choices: StartChoices }} StartState
  * @typedef {{ name: string, base: "default" | "current", where: "worktree" | "here", stash: boolean, agent: "session" | "chat" | "none" }} StartInput
@@ -118,7 +117,7 @@ function isCurrent(s) {
     return nameOf(s) === s.data.overview.branch;
 }
 
-/** @param {StartState} s @returns {Branch | undefined} */
+/** @param {StartState} s @returns {GhPanel.Branch | undefined} */
 function localBranch(s) {
     const name = nameOf(s);
     return isCurrent(s) ? undefined : s.data.locals.find((branch) => branch.name === name);

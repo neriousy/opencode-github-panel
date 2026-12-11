@@ -104,7 +104,7 @@ function conversation(app, view, model) {
         gap: 8,
         renderRow: (index) => rows[index].build(),
     });
-    const extras = require("../pr.js").conversationExtras(app, view, item);
+    const extras = require("../pr.js").conversationExtras(app, view, item, folds);
     return ui.col({ key: "item-conversation", w: "full", grow: 1, minH: 0, gap: 8, px: 12, pb: 12, scrollY: true }, [
         list,
         ...(Array.isArray(extras) ? extras : []),

@@ -8,6 +8,40 @@ const HIDDEN_MS = 15_000;
 const PULLS_MS = 120_000;
 
 /**
+ * The pull request a branch stands for: its open one, else its last finished one while the
+ * branch still points at that pull request's head. The default branch never shows one.
+ * @param {GhPanel.Pulls | undefined} pulls
+ * @param {string | null | undefined} branch
+ * @param {string | null | undefined} [tip]
+ * @param {string | null | undefined} [defaultBranch]
+ * @returns {GhPanel.PullRequest | undefined}
+ */
+function pullFor(pulls, branch, tip, defaultBranch) {
+    if (pulls === undefined || !branch) {
+        return undefined;
+    }
+    const matching = pulls.items.filter((item) => item.head === branch && !item.cross);
+    const open = matching.find((item) => item.state === "OPEN");
+    if (open !== undefined) {
+        return open;
+    }
+    if (branch === defaultBranch) {
+        return undefined;
+    }
+    const done = matching[0];
+    if (done === undefined || !tip || !done.sha) {
+        return done;
+    }
+    return done.sha === tip ? done : undefined;
+}
+
+/** @param {string} a @param {string} b */
+function samePath(a, b) {
+    const clean = (value) => value.replace(/[\\/]+$/, "").replaceAll("\\", "/");
+    return clean(a) === clean(b);
+}
+
+/**
  * @param {WindowContext} ctx
  * @param {GhPanel.RpcClient} rpc
  * @param {GhPanel.QueryStore} store
@@ -17,12 +51,18 @@ const PULLS_MS = 120_000;
 function create(ctx, rpc, store, signals) {
     const Sessions = ctx.GetService("Sessions");
     const Layout = ctx.GetService("Layout");
+    const Server = ctx.GetService("Server");
     const initial = Sessions.Routed();
     let session = initial === undefined ? null : initial;
     let disposed = false;
+    /** @type {GhPanel.ProjectRef | undefined} */
+    let linked;
+    let linkedFor = "";
 
     Sessions.RoutedChanged.Connect((next) => {
         session = next === undefined || next === null ? null : next;
+        linked = undefined;
+        linkedFor = "";
         signals.changed.Fire();
     });
     ctx.Disposing.Connect(() => {
@@ -114,6 +154,60 @@ function create(ctx, rpc, store, signals) {
     function tick() {
         overviewEntry();
         pullsEntry();
+        readProject();
+    }
+
+    /**
+     * The project this session's folder belongs to, when that folder is a linked worktree of
+     * another checkout. The server's location route answers with the project's canonical root.
+     */
+    async function project() {
+        const current = session;
+        const dir = directory();
+        if (current === null || dir === "") {
+            return undefined;
+        }
+        const res = await Server.RequestAsync(
+            "GET",
+            `/api/location?location%5Bdirectory%5D=${Server.EncodeUri(dir)}`,
+            undefined,
+            { server: current.serverId }
+        );
+        // A location answer is the info itself; the wrapped endpoints put it under `data`.
+        const body = res.ok && res.json !== null && typeof res.json === "object" ? res.json : undefined;
+        const info = body === undefined ? undefined : body.data === undefined ? body : body.data;
+        if (info === undefined || info === null || typeof info !== "object" || info.project === undefined || info.project === null) {
+            return undefined;
+        }
+        const root = typeof info.project.directory === "string" ? info.project.directory : info.project.canonical;
+        if (typeof root !== "string" || root === "" || samePath(root, dir)) {
+            return undefined;
+        }
+        const found = { id: String(info.project.id), root };
+        linked = found;
+        linkedFor = dir;
+        signals.changed.Fire();
+        return found;
+    }
+
+    /** Reads the project of the session's worktree in the background, for the branch strip. */
+    function readProject() {
+        const dir = directory();
+        if (dir === "" || dir === linkedFor) {
+            return;
+        }
+        linkedFor = dir;
+        void project().catch(() => {
+            // A server that was not ready is asked again on the next tick.
+            if (linkedFor === dir) {
+                linkedFor = "";
+            }
+        });
+    }
+
+    /** The linked worktree read for this folder, once known. */
+    function worktree() {
+        return linked !== undefined && samePath(linkedFor, directory()) ? linked : undefined;
     }
 
     async function overviewNow() {
@@ -216,10 +310,13 @@ function create(ctx, rpc, store, signals) {
         },
         pull,
         pulls,
+        pullFor: (pulls, branch, tip, defaultBranch) => pullFor(pulls, branch, tip, defaultBranch),
+        project,
+        worktree,
         overviewNow,
         refresh,
         invalidatePulls,
     };
 }
 
-module.exports = { create, PANEL };
+module.exports = { create, PANEL, pullFor };

@@ -119,7 +119,26 @@ function draw() {
         })
     );
     const replySection = [
-        ui.row({ w: "full", align: "center", justify: "between" }, [form.label(t("work.triage.dialog.replies")), ui.text(String(chosenCount), form.LABEL)]),
+        ui.row({ w: "full", align: "center", justify: "between" }, [
+            form.label(t("work.triage.dialog.replies")),
+            ui.row({ gap: 8, align: "center" }, [
+                ui.text(String(chosenCount), form.LABEL),
+                ui.button({
+                    key: "manage-replies",
+                    text: t("lists.replies.manage"),
+                    icon: "speech-bubble",
+                    size: "small",
+                    variant: "ghost",
+                    onPress: () => {
+                        // The reply manager replaces this dialog; the rules typed so far are kept.
+                        app.prefs.update((draft) => {
+                            draft.triageRules = { ...(draft.triageRules ?? {}), [s.input.repo]: rulesEditor.Text() };
+                        });
+                        require("../lists.js").manageReplies(app, s.input.repo);
+                    },
+                }),
+            ]),
+        ]),
         replies.length === 0 ? form.hint(t("work.triage.dialog.noReplies")) : ui.col({ w: "full", gap: 8 }, replyRows),
     ];
     return ui.col({ key: "work-triage", w: "full", h: "full" }, [

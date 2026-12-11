@@ -28,6 +28,11 @@ const TAB_TEXT = Object.freeze({ size: 12, lineHeight: 18, noWrap: true, truncat
  */
 function tab(app, view, props, target, state, edit, foldStore) {
     const instance = props.instance === undefined ? app.nav.tabId(target) : props.instance;
+    // A link or chip may have asked for a section; the first render after it shows that one.
+    const wanted = app.nav.focus(instance);
+    if (wanted !== undefined && wanted.section !== undefined) {
+        sections.set(instance, wanted.section);
+    }
     const model = Model.create(app, target, instance, state, edit, foldStore);
     if (model.item === undefined || model.item === null) {
         return placeholder(app, model);
@@ -47,7 +52,7 @@ function tab(app, view, props, target, state, edit, foldStore) {
         children.push(issueBar(app, model));
     }
     if (item.kind === "pr" && section === "files") {
-        children.push(ui.col({ key: "item-files", w: "full", grow: 1, minH: 0 }, [require("../pr.js").files(app, view, item)]));
+        children.push(ui.col({ key: "item-files", w: "full", grow: 1, minH: 0 }, [require("../pr.js").files(app, view, item, model.folds)]));
     } else if (item.kind === "pr" && section === "checks") {
         children.push(ui.col({ key: "item-checks", w: "full", grow: 1, minH: 0 }, [require("../pr.js").checks(app, view, item)]));
     } else {
@@ -62,6 +67,20 @@ function tab(app, view, props, target, state, edit, foldStore) {
 
 function showSection(app, instance, section) {
     sections.set(instance, section);
+    app.signals.changed.Fire();
+}
+
+/**
+ * Shows the section a link or chip asked for when the host reports the tab selected.
+ * @param {GhPanel.App} app
+ * @param {string} instance
+ * @param {GhPanel.NavFocus} want
+ */
+function applyFocus(app, instance, want) {
+    if (want.section === undefined || sections.get(instance) === want.section) {
+        return;
+    }
+    sections.set(instance, want.section);
     app.signals.changed.Fire();
 }
 
@@ -192,4 +211,4 @@ function label(app, view, props, target) {
     });
 }
 
-module.exports = { tab, label };
+module.exports = { tab, label, applyFocus };

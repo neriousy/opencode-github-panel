@@ -9,20 +9,12 @@ const FAINT = Object.freeze({ size: 12, lineHeight: 18, color: "text-faint" });
 const SEPARATOR = /** @type {MenuEntry} */ ({ kind: "separator" });
 
 /**
- * @typedef {Object} SavedReply
- * @property {string} id
- * @property {string} repo
- * @property {string} name
- * @property {string} body
- */
-
-/**
  * @typedef {Object} RepliesState
  * @property {ScriptSignal} signal
  * @property {Editor} nameEditor
  * @property {Editor} bodyEditor
  * @property {string} repo
- * @property {SavedReply | undefined} reply
+ * @property {GhPanel.SavedReplyValue | undefined} reply
  * @property {boolean} fromManage
  * @property {boolean} busy
  */
@@ -57,7 +49,7 @@ function stateOf(app) {
     return state;
 }
 
-/** The repository's saved replies, oldest first. @param {GhPanel.App} app @param {string} repo @returns {SavedReply[]} */
+/** The repository's saved replies, oldest first. @param {GhPanel.App} app @param {string} repo @returns {GhPanel.SavedReplyValue[]} */
 function repliesOf(app, repo) {
     const list = app.prefs.get().savedReplies;
     return Array.isArray(list) ? list.filter((reply) => reply.repo === repo) : [];
@@ -104,7 +96,7 @@ function manageReplies(app, repo) {
     app.ctx.GetService("Dialog").Open("lists-replies");
 }
 
-/** @param {GhPanel.App} app @param {string} repo @param {SavedReply} [reply] */
+/** @param {GhPanel.App} app @param {string} repo @param {GhPanel.SavedReplyValue} [reply] */
 function editReply(app, repo, reply) {
     const Dialog = app.ctx.GetService("Dialog");
     const state = stateOf(app);
@@ -215,7 +207,7 @@ function dialog(app, view, state) {
  * @param {GhPanel.App} app
  * @param {View} view
  * @param {RepliesState} state
- * @param {SavedReply} reply
+ * @param {GhPanel.SavedReplyValue} reply
  */
 function row(app, view, state, reply) {
     return ui.frame(
@@ -254,7 +246,7 @@ function row(app, view, state, reply) {
     );
 }
 
-/** @param {GhPanel.App} app @param {RepliesState} state @param {SavedReply} reply */
+/** @param {GhPanel.App} app @param {RepliesState} state @param {GhPanel.SavedReplyValue} reply */
 async function remove(app, state, reply) {
     const Dialog = app.ctx.GetService("Dialog");
     const confirmed = await Dialog.ConfirmAsync({

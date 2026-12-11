@@ -46,7 +46,7 @@ function register(app) {
         keywords: "github issue create new",
         requiresSession: true,
         async run() {
-            issueDialog.open();
+            newIssue(app);
         },
     });
 }
@@ -64,6 +64,11 @@ async function createPullRequest(app) {
     return prDialog.open(app);
 }
 
+/** Opens the New issue dialog. @param {GhPanel.App} app */
+function newIssue(app) {
+    issueDialog.open();
+}
+
 /**
  * Starts a new agent session in the routed session's folder with a first prompt, opened in a
  * background tab.
@@ -73,9 +78,21 @@ async function startSession(app, spec) {
     return session.startSession(app, spec);
 }
 
-/** Quotes text into the composer of the routed session. @param {GhPanel.App} app @param {string} text */
-function addToChat(app, text) {
-    session.addToChat(app, text);
+/** Quotes text into the composer of the routed session. @param {GhPanel.App} app @param {string} text @param {{ label?: string, source?: string }} [options] */
+function addToChat(app, text, options) {
+    session.addToChat(app, text, options);
+}
+
+/**
+ * Quotes a context into the composer, with Electron's label and source; options override them for
+ * a caller that only has text.
+ * @param {GhPanel.App} app
+ * @param {{ text: string, label?: string, subject?: string }} context
+ * @param {string} [prompt]
+ * @param {{ label?: string, source?: string }} [options]
+ */
+function attach(app, context, prompt, options) {
+    return session.attach(app, context, prompt, options);
 }
 
 /**
@@ -103,7 +120,7 @@ async function openPullRequest(app) {
         app.repo.overviewNow().catch(() => null),
         app.rpc.call("pulls", { cwd, fresh: false }, { rank: 1 }).catch(() => undefined),
     ]);
-    const pr = git.pullFor(pulls, overview === null ? null : overview.branch, overview === null ? null : overview.head, overview === null ? null : overview.defaultBranch);
+    const pr = app.repo.pullFor(pulls, overview === null ? null : overview.branch, overview === null ? null : overview.head, overview === null ? null : overview.defaultBranch);
     if (pr !== undefined) {
         ctx.GetService("System").OpenExternal(pr.url);
         return;
@@ -118,4 +135,4 @@ async function openPullRequest(app) {
     });
 }
 
-module.exports = { register, startWork, createPullRequest, startSession, addToChat, openTriage };
+module.exports = { register, startWork, createPullRequest, newIssue, startSession, addToChat, attach, openTriage };

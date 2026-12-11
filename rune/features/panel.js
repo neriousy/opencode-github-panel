@@ -48,6 +48,22 @@ function register(app) {
             }
             return tabs;
         },
+        // The host reports a tab becoming selected here; a pending section or job is shown then.
+        onFocus(props) {
+            const instance = props.instance === undefined ? PANEL : props.instance;
+            const target = nav.parseTab(instance);
+            if (target === undefined) {
+                return;
+            }
+            const want = nav.focus(instance);
+            if (want === undefined) {
+                return;
+            }
+            const apply = nav.focusers[target.kind];
+            if (apply !== undefined) {
+                apply(instance, target, want);
+            }
+        },
         label(view, props) {
             const instance = props.instance;
             if (instance === undefined || instance === PANEL) {
@@ -186,6 +202,11 @@ function actions(app, view, overview) {
     if (unread > 0) {
         bell.push(ui.badge({ key: "ghp-bell-count", text: unread > 99 ? "99+" : String(unread) }));
     }
+    const pending = activityCount(app);
+    const activity = [ui.icon("brain", { size: 16, color: page === "activity" ? "text-chrome" : "icon-weak" })];
+    if (pending > 0) {
+        activity.push(ui.badge({ key: "ghp-activity-count", text: pending > 99 ? "99+" : String(pending) }));
+    }
     const children = [
         ui.box(
             {
@@ -202,15 +223,21 @@ function actions(app, view, overview) {
             },
             [ui.row({ gap: 4, align: "center" }, bell)]
         ),
-        ui.iconButton({
-            key: "ghp-activity",
-            icon: "brain",
-            label: app.t("page.activity"),
-            size: "small",
-            variant: "ghost",
-            pressed: page === "activity",
-            onPress: () => app.nav.openActivity(),
-        }),
+        ui.box(
+            {
+                key: "ghp-activity",
+                role: "button",
+                label: app.t("page.activity"),
+                help: app.t("page.activity"),
+                selected: page === "activity",
+                px: 6,
+                py: 4,
+                radius: 6,
+                hover: "surface-hover",
+                onPress: () => app.nav.openActivity(),
+            },
+            [ui.row({ gap: 4, align: "center" }, activity)]
+        ),
         ui.iconButton({
             key: "ghp-menu",
             icon: "outline-dots",
@@ -383,10 +410,17 @@ function viewTitle(app, id) {
     return app.t(key === undefined ? id : key);
 }
 
+/** The agent actions waiting for the user in this session, for the activity badge. @param {GhPanel.App} app */
+function activityCount(app) {
+    return require("./agent.js").pendingCount(app);
+}
+
 /** @param {GhPanel.App} app @param {GhPanel.TabTarget} target */
 function titleFor(app, target) {
     if (target.kind === "item") {
-        return `#${target.number}`;
+        const entry = app.store.get(["item", target.repo, target.number]);
+        const item = entry === undefined ? undefined : entry.data;
+        return item === undefined || item === null ? `#${target.number}` : `#${target.number} ${item.title}`;
     }
     if (target.kind === "run") {
         return app.t("tab.run", { repo: target.repo, id: target.id });

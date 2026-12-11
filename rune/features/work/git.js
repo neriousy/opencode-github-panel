@@ -66,26 +66,6 @@ function withClosing(body, number) {
     return trimmed ? `${trimmed}\n\nFixes #${number}` : `Fixes #${number}`;
 }
 
-/**
- * The pull request a branch stands for: its open one, else its last merged or closed one while the
- * branch still points at that pull request's head. The default branch never shows one.
- * @param {GhPanel.Pulls | undefined} pulls
- * @param {string | null | undefined} branch
- * @param {string | null | undefined} [tip]
- * @param {string | null | undefined} [defaultBranch]
- * @returns {GhPanel.PullRequest | undefined}
- */
-function pullFor(pulls, branch, tip, defaultBranch) {
-    if (pulls === undefined || !branch) return undefined;
-    const matching = pulls.items.filter((item) => item.head === branch && !item.cross);
-    const open = matching.find((item) => item.state === "OPEN");
-    if (open) return open;
-    if (branch === defaultBranch) return undefined;
-    const done = matching[0];
-    if (!done || !tip || !done.sha) return done;
-    return done.sha === tip ? done : undefined;
-}
-
 /** The issue a branch was started for: the link "Start working" stored, else the number in its name. @param {GhPanel.App} app @param {string} repo @param {string} branch @returns {number | undefined} */
 function linkedIssue(app, repo, branch) {
     const links = app.prefs.get().issueBranches;
@@ -104,4 +84,4 @@ function linkIssue(app, repo, branch, number) {
     });
 }
 
-module.exports = { repoOf, folderOf, sessionTitle, issueBranchName, withClosing, pullFor, linkedIssue, linkIssue };
+module.exports = { repoOf, folderOf, sessionTitle, issueBranchName, withClosing, linkedIssue, linkIssue };

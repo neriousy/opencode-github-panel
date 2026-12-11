@@ -111,7 +111,7 @@ function checkRow(app, item, check) {
             return;
         }
         if (known !== undefined) {
-            app.nav.openRun({ repo: known.repo, id: known.id });
+            app.nav.openRun({ repo: known.repo, id: known.id, job: known.job });
             return;
         }
         app.ctx.GetService("System").OpenExternal(url);

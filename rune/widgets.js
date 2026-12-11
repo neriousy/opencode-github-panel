@@ -165,19 +165,33 @@ function errorBox(app, error, retry) {
 
 /**
  * A foldable group: a header row with a chevron, title and count, and its children when open.
- * @param {{ key: string, title: string, count?: number, open: boolean, onToggle: () => void, trailing?: any[] }} spec
+ * `depth` indents headers nested in another group and quiets their weight.
+ * @param {{ key: string, title: string, count?: number, open: boolean, onToggle: () => void, trailing?: any[], depth?: number }} spec
  * @param {any[]} children
  */
 function group(spec, children) {
+    const depth = spec.depth === undefined ? 0 : spec.depth;
     const header = [
         ui.icon(spec.open ? "chevron-down" : "chevron-right", { size: 12, color: "icon-weak" }),
-        ui.text(spec.title, { size: 12, weight: "semibold", lineHeight: 18, color: "text-weak", noWrap: true, truncate: true, grow: 1, minW: 0 }),
+        ui.text(spec.title, { size: 12, weight: depth > 0 ? "medium" : "semibold", lineHeight: 18, color: "text-weak", noWrap: true, truncate: true, grow: 1, minW: 0 }),
     ];
     if (spec.count !== undefined) header.push(ui.text(String(spec.count), { size: 12, color: "text-faint", tabular: true }));
     if (spec.trailing !== undefined) header.push(...spec.trailing);
     const rows = [
         ui.row(
-            { key: `${spec.key}-head`, role: "button", label: spec.title, w: "full", gap: 6, align: "center", px: 10, py: 4, hover: "surface-hover", onPress: spec.onToggle },
+            {
+                key: `${spec.key}-head`,
+                role: "button",
+                label: spec.title,
+                w: "full",
+                gap: 6,
+                align: "center",
+                pl: 10 + depth * 12,
+                pr: 10,
+                py: 4,
+                hover: "surface-hover",
+                onPress: spec.onToggle,
+            },
             header
         ),
     ];

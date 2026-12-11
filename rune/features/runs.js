@@ -58,6 +58,7 @@ function register(app) {
     app.nav.pages.runs = (view, props) => runsPage(app, view, props);
     app.nav.itemTabs.run = (view, props, target) => runView(app, view, props, target);
     app.nav.labels.run = (view, props, target) => runLabel(app, props, target);
+    app.nav.focusers.run = (instance, target, want) => applyFocus(app, target, want);
 
     app.rpc.on("run", (data, event) => {
         if (!fromThisServer(app, event) || data === null || typeof data !== "object" || typeof data.repo !== "string" || typeof data.id !== "number") {
@@ -222,6 +223,11 @@ function runView(app, view, props, target) {
     }
     const repo = target.repo;
     const id = target.id;
+    const instance = props.instance === undefined ? app.nav.tabId(target) : props.instance;
+    const wanted = app.nav.focus(instance);
+    if (wanted !== undefined && wanted.job !== undefined) {
+        chooseJob(repo, id, wanted.job);
+    }
     known.add(repo);
     /** @type {GhPanel.QueryEntry<GhPanel.RunDetails>} */
     const entry = app.store.query(["gh", repo, "run", id], (rank) => app.rpc.call("run", { repo, id }, { rank }), { staleMs: 10_000 });
@@ -567,6 +573,31 @@ function runLabel(app, props, target) {
         widgets.runIcon(run === undefined ? "queued" : run.status, run === undefined ? "" : run.conclusion, 14),
         ui.text(run === undefined ? app.t("runs.workflowFallback") : run.workflow, { size: 13, lineHeight: 16, tracking: -0.04, noWrap: true, truncate: true, color, maxW: 160 }),
     ]);
+}
+
+/**
+ * Selects a job of a run tab, opening it, as a check's job link asks.
+ * @param {string} repo
+ * @param {number} id
+ * @param {number} job
+ */
+function chooseJob(repo, id, job) {
+    const runKey = `${repo}#${id}`;
+    chosen.set(runKey, job);
+    folds.set(`${runKey}:job:${job}`, false);
+}
+
+/**
+ * @param {GhPanel.App} app
+ * @param {GhPanel.TabTarget} target
+ * @param {GhPanel.NavFocus} want
+ */
+function applyFocus(app, target, want) {
+    if (target.kind !== "run" || want.job === undefined) {
+        return;
+    }
+    chooseJob(target.repo, target.id, want.job);
+    app.signals.changed.Fire();
 }
 
 /**

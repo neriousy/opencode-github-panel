@@ -259,50 +259,18 @@ function repositories(app, view, entries) {
     }
     return repos.map((repo, repoIndex) => {
         const rows = entries.filter((entry) => entry.repo === repo);
-        return repoGroup(
-            app,
-            repo,
-            `ghp-inbox-repo-${repoIndex}`,
+        return widgets.group(
+            {
+                key: `ghp-inbox-repo-${repoIndex}`,
+                title: repo,
+                count: rows.length,
+                open: fold(`repo:${repo}`),
+                onToggle: () => toggleFold(app, `repo:${repo}`),
+                depth: 1,
+            },
             rows.map((entry, index) => inboxRow(app, view, entry, true, `ghp-inbox-r${repoIndex}-${index}`))
         );
     });
-}
-
-/**
- * A repository inside Notifications: quieter and indented, as InboxView's nested Group.
- * @param {GhPanel.App} app
- * @param {string} repo
- * @param {string} key
- * @param {UiNode[]} rows
- */
-function repoGroup(app, repo, key, rows) {
-    const open = fold(`repo:${repo}`);
-    const content = [
-        ui.row(
-            {
-                key: `${key}-head`,
-                role: "button",
-                label: `${repo}, ${rows.length}`,
-                w: "full",
-                gap: 6,
-                align: "center",
-                pl: 22,
-                pr: 10,
-                py: 4,
-                hover: "surface-hover",
-                onPress: () => toggleFold(app, `repo:${repo}`),
-            },
-            [
-                ui.icon(open ? "chevron-down" : "chevron-right", { size: 12, color: "icon-weak" }),
-                ui.text(repo, { size: 12, weight: "medium", lineHeight: 18, color: "text-weak", noWrap: true, truncate: true, grow: 1, minW: 0 }),
-                ui.text(String(rows.length), { size: 12, lineHeight: 18, color: "text-faint", tabular: true }),
-            ]
-        ),
-    ];
-    if (open) {
-        content.push(...rows);
-    }
-    return ui.col({ key, w: "full" }, content);
 }
 
 /**
@@ -414,15 +382,25 @@ async function rowMenu(app, entry, anchorKey) {
         anchorKey,
         label: app.t("action.more"),
         align: "end",
-        items: [
+        items: /** @type {MenuEntry[]} */ ([
             { id: "read", title: app.t("inbox.markRead"), icon: "check", enabled: entry.unread && entry.thread !== null },
             { id: "github", title: app.t("inbox.openOnGitHub"), icon: "square-arrow-top-right" },
-        ],
+            ...(entry.number === null || entry.kind === "other"
+                ? []
+                : [{ kind: "separator" }, ...require("./agent.js").menuItems(app, { repo: entry.repo, number: entry.number }, entry.kind)]),
+        ]),
     });
+    if (picked === null || picked === undefined) {
+        return;
+    }
     if (picked === "read") {
         await markRead(app, entry);
     } else if (picked === "github") {
         openEntry(app, entry, true);
+    } else if (picked.startsWith("agent:")) {
+        if (entry.number !== null) {
+            await require("./agent.js").pick(app, { repo: entry.repo, number: entry.number }, picked);
+        }
     }
 }
 

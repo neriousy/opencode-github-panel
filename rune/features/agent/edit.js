@@ -5,7 +5,6 @@
 const ui = require("@opencode/ui");
 const data = require("./data.js");
 
-/** @typedef {import("./data.js").AgentAction} AgentAction */
 
 const REASONS = ["completed", "not_planned", "duplicate"];
 const LABEL = Object.freeze({ size: 12, weight: "medium", lineHeight: 18, color: "text-weak", noWrap: true });
@@ -42,7 +41,7 @@ function register(host) {
 /**
  * Opens the dialog for one proposed action, its fields filled with what it would do now.
  * @param {GhPanel.App} host
- * @param {AgentAction} action
+ * @param {GhPanel.AgentAction} action
  */
 function open(host, action) {
     app = host;
@@ -67,7 +66,7 @@ function render(view, props) {
     if (props.data === undefined || props.data.action === undefined) {
         return null;
     }
-    /** @type {AgentAction} */
+    /** @type {GhPanel.AgentAction} */
     const action = props.data.action;
     const kind = action.kind;
     return view.Memo("ghp-agent-edit", `${action.id}:${app.signals.changed.Version()}`, () => {
@@ -150,7 +149,7 @@ function fieldLabel(text, key) {
     return ui.text(text, LABEL, { key, pt: 4 });
 }
 
-/** @param {AgentAction} action */
+/** @param {GhPanel.AgentAction} action */
 async function save(action) {
     if (busy) {
         return;

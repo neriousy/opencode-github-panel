@@ -4,45 +4,15 @@
 const ui = require("@opencode/ui");
 const graphCell = require("./graphCell.js");
 
-/** @typedef {{ name: string, kind: "head" | "local" | "remote" | "tag" }} Ref */
-/** @typedef {{ hash: string, parents: string[], author: string, email: string, date: number, subject: string, refs: Ref[] }} Commit */
-/** @typedef {{ number: number, title: string, state: "OPEN" | "CLOSED" | "MERGED", draft: boolean, url: string, head: string, cross: boolean, sha?: string }} PullRequest */
-/** @typedef {{ error: string | null, items: PullRequest[] }} Pulls */
-/** @typedef {{ kind: "local" | "remote" | "tag" | "head", name: string, current?: boolean, synced?: boolean, pr?: PullRequest }} Badge */
+/** @typedef {{ kind: "local" | "remote" | "tag" | "head", name: string, current?: boolean, synced?: boolean, pr?: GhPanel.PullRequest }} Badge */
 
-/**
- * The pull request a branch stands for: its open one, else its last merged or closed one, but only
- * while the branch still points at that pull request's head. The default branch never shows one.
- * @param {Pulls | undefined} pulls
- * @param {string | null | undefined} branch
- * @param {string | null | undefined} tip
- * @param {string | null | undefined} defaultBranch
- * @returns {PullRequest | undefined}
- */
-function pullFor(pulls, branch, tip, defaultBranch) {
-    if (pulls === undefined || pulls === null || !branch) {
-        return undefined;
-    }
-    const matching = pulls.items.filter((item) => item.head === branch && !item.cross);
-    const open = matching.find((item) => item.state === "OPEN");
-    if (open !== undefined) {
-        return open;
-    }
-    if (branch === defaultBranch) {
-        return undefined;
-    }
-    const done = matching[0];
-    if (done === undefined || !tip || !done.sha) {
-        return done;
-    }
-    return done.sha === tip ? done : undefined;
-}
+const { pullFor } = require("../../repo.js");
 
 /**
  * The badges a commit shows, current branch first, with its pull request.
- * @param {Commit} commit
+ * @param {GhPanel.Commit} commit
  * @param {GhPanel.Overview | null | undefined} overview
- * @param {Pulls | undefined} pulls
+ * @param {GhPanel.Pulls | undefined} pulls
  * @returns {Badge[]}
  */
 function badges(commit, overview, pulls) {
@@ -79,9 +49,9 @@ function badges(commit, overview, pulls) {
 /**
  * The badges of one commit row.
  * @param {GhPanel.App} app
- * @param {Commit} commit
+ * @param {GhPanel.Commit} commit
  * @param {GhPanel.Overview | null | undefined} overview
- * @param {Pulls | undefined} pulls
+ * @param {GhPanel.Pulls | undefined} pulls
  * @param {number} color the row's lane color
  * @returns {any[]}
  */
@@ -140,7 +110,7 @@ function pill(app, badge, color, key, fallbackRepo) {
 /**
  * The colored #number of a branch's pull request.
  * @param {GhPanel.App} app
- * @param {PullRequest} pull
+ * @param {GhPanel.PullRequest} pull
  * @param {string} key
  * @param {string | undefined} fallbackRepo
  */

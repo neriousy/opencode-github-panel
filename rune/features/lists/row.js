@@ -334,14 +334,6 @@ function openItem(app, item, external) {
 }
 
 /**
- * @param {string} text
- * @param {GhPanel.SearchItem} item
- */
-function itemContext(text, item) {
-    return `${text}\n${item.url}\n\n`;
-}
-
-/**
  * @param {GhPanel.App} app
  * @param {"pr" | "issue"} kind
  * @param {ListState} state
@@ -365,7 +357,7 @@ async function openRowMenu(app, context, kind, state, item, anchor, point) {
             { id: "copy", title: app.t("lists.copyLink"), icon: "link" },
             SEPARATOR,
             ...(item.kind === "issue" && item.state === "OPEN" ? [{ id: "start", title: app.t("lists.startIssue"), icon: "branch-out" }] : []),
-            { id: "chat", title: app.t("lists.addToChat"), icon: "bubble-5" },
+            ...require("../agent.js").menuItems(app, { repo: item.repo, number: item.number }, item.kind),
             ...(item.state === "OPEN" && allowed
                 ? [
                       SEPARATOR,
@@ -377,6 +369,20 @@ async function openRowMenu(app, context, kind, state, item, anchor, point) {
                                 { id: "close:not_planned", title: app.t("lists.close.not_planned"), icon: "circle-x" },
                                 { id: "close:duplicate", title: app.t("lists.close.duplicate"), icon: "copy" },
                             ]),
+                  ]
+                : []),
+            ...(item.kind === "pr" && item.state === "OPEN"
+                ? [
+                      SEPARATOR,
+                      {
+                          id: "checkout",
+                          title: app.t("lists.checkoutPr"),
+                          icon: "enter",
+                          enabled: item.head === null || app.repo.branch() !== item.head,
+                      },
+                      ...(item.can === undefined || item.can === null || item.can.merge !== false
+                          ? [{ id: "merge", title: app.t("lists.mergePr"), icon: "branch" }]
+                          : []),
                   ]
                 : []),
         ];
@@ -396,8 +402,12 @@ async function openRowMenu(app, context, kind, state, item, anchor, point) {
         } else if (picked === "start") {
             keepFocus = false;
             await require("../work.js").startWork(app, { repo: item.repo, number: item.number, title: item.title, kind: "issue" });
-        } else if (picked === "chat") {
-            require("../work.js").addToChat(app, itemContext(`${item.kind === "pr" ? "Pull request" : "Issue"} #${item.number}: ${item.title}`, item));
+        } else if (picked.startsWith("agent:")) {
+            await require("../agent.js").pick(app, { repo: item.repo, number: item.number }, picked);
+        } else if (picked === "checkout") {
+            require("../pr.js").checkout(app, item);
+        } else if (picked === "merge") {
+            await require("../pr.js").merge(app, item);
         } else if (picked.startsWith("close:")) {
             const reason = picked.slice("close:".length);
             await closeItem(app, context, state, item, reason === "completed" || reason === "not_planned" || reason === "duplicate" ? reason : undefined);
@@ -549,4 +559,4 @@ function whenFull(app, time, item) {
 }
 
 
-module.exports = { row, openItem, openRowMenu, itemContext, prefetchLater };
+module.exports = { row, openItem, openRowMenu, prefetchLater };

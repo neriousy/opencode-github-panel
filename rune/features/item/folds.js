@@ -5,14 +5,14 @@ const ui = require("@opencode/ui");
 
 /** @param {GhPanel.App} app */
 function create(app) {
-    /** @type {Map<string, { all?: boolean, folded: Record<string, boolean>, flags: Record<string, boolean>, text: Record<string, string> }>} */
+    /** @type {Map<string, { version: number, all?: boolean, folded: Record<string, boolean>, flags: Record<string, boolean>, text: Record<string, string> }>} */
     const states = new Map();
 
     /** @param {string} key */
     function of(key) {
         let state = states.get(key);
         if (state === undefined) {
-            state = { folded: {}, flags: {}, text: {} };
+            state = { version: 0, folded: {}, flags: {}, text: {} };
             states.set(key, state);
         }
         return state;
@@ -22,9 +22,14 @@ function create(app) {
     function folds(key) {
         const state = of(key);
         function touch() {
+            state.version += 1;
             app.signals.changed.Fire();
         }
         return {
+            /** Grows on every fold, flag or draft change, so a memo can follow them. */
+            version() {
+                return state.version;
+            },
             /** The foldItems preference: entries start folded and long text clamped. */
             smart() {
                 return app.prefs.get().foldItems === true;

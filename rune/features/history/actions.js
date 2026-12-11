@@ -134,16 +134,7 @@ function attachDiff(app, repo, sha, file) {
  * @param {string} prompt
  */
 function attach(app, quote, prompt) {
-    const Composer = app.ctx.GetService("Composer");
-    if (!Composer.Active()) {
-        return;
-    }
-    Composer.AttachQuote(quote);
-    if (prompt !== "" && Composer.Text().trim() === "") {
-        Composer.SetText(prompt);
-    }
-    Composer.Focus();
-    app.ctx.GetService("Toast").Success(app.t("history.attached", { label: quote.label }));
+    require("../work.js").attach(app, { text: quote.text, label: quote.label, subject: quote.source }, prompt);
 }
 
 /**

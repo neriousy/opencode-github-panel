@@ -9,12 +9,12 @@ const State = require("./state.js");
 /** Pre-reads already running, by item. @type {Set<string>} */
 const reading = new Set();
 
-/** @param {GhPanel.Item} item */
+/** @param {{ repo: string, number: number }} item */
 function keyOf(item) {
     return `${item.repo}#${item.number}`;
 }
 
-/** @param {GhPanel.App} app @param {GhPanel.Item} item @returns {string} */
+/** @param {GhPanel.App} app @param {{ repo: string }} item @returns {string} */
 function cwdOf(app, item) {
     const overview = app.repo.overview();
     return overview === null || overview === undefined ? app.repo.directory() : overview.root;
@@ -107,13 +107,14 @@ function headerActions(app, item) {
 }
 
 /**
- * Checks the pull request's head branch out locally.
+ * Checks a pull request's head branch out locally. Takes an item or a search row
+ * (`{ repo, number, title, head }`), so the lists can offer it too.
  * @param {GhPanel.App} app
- * @param {GhPanel.Item} item
+ * @param {{ repo: string, number: number, pr?: GhPanel.ItemPull | null, head?: string | null }} item
  */
 function checkout(app, item) {
-    const pr = item.pr;
-    if (pr === null || pr === undefined) {
+    const head = item.pr === undefined || item.pr === null ? item.head : item.pr.head;
+    if (typeof head !== "string" || head === "") {
         return;
     }
     task.spawn(async () => {
@@ -127,7 +128,7 @@ function checkout(app, item) {
                 app.store.invalidate(["pulls"]);
                 return true;
             },
-            app.t("pr.switched", { name: pr.head })
+            app.t("pr.switched", { name: head })
         );
     });
 }
@@ -155,22 +156,24 @@ function setDraft(app, item) {
 
 /**
  * Merges the pull request: the method, then whether to delete its branch, as the Electron panel
- * asks. The RPC is built here and runs through the server part.
+ * asks. The RPC is built here and runs through the server part. Takes an item or a search row
+ * (`{ repo, number, title, head }`).
  * @param {GhPanel.App} app
- * @param {GhPanel.Item} item
+ * @param {{ repo: string, number: number, title: string, pr?: GhPanel.ItemPull | null, head?: string | null }} item
  */
 async function merge(app, item) {
-    const pr = item.pr;
-    if (pr === null || pr === undefined) {
+    const head = item.pr === undefined || item.pr === null ? item.head : item.pr.head;
+    if (typeof head !== "string" || head === "") {
         return;
     }
+    const title = item.title;
     const Dialog = app.ctx.GetService("Dialog");
     const method = await Dialog.SelectAsync({
         title: app.t("pr.mergeTitle", { number: item.number }),
         options: [
-            { value: "squash", label: app.t("pr.squash"), description: item.title },
-            { value: "merge", label: app.t("pr.createMerge"), description: item.title },
-            { value: "rebase", label: app.t("pr.rebase"), description: item.title },
+            { value: "squash", label: app.t("pr.squash"), description: title },
+            { value: "merge", label: app.t("pr.createMerge"), description: title },
+            { value: "rebase", label: app.t("pr.rebase"), description: title },
         ],
     });
     if (method === null || method === undefined) {
@@ -179,8 +182,8 @@ async function merge(app, item) {
     const branch = await Dialog.SelectAsync({
         title: app.t("pr.deleteAfterMerge"),
         options: [
-            { value: "delete", label: app.t("pr.deleteBranch"), description: pr.head },
-            { value: "keep", label: app.t("pr.keepBranch"), description: pr.head },
+            { value: "delete", label: app.t("pr.deleteBranch"), description: head },
+            { value: "keep", label: app.t("pr.keepBranch"), description: head },
         ],
     });
     if (branch === null || branch === undefined) {
@@ -262,4 +265,4 @@ function withContext(prompt, context) {
     return `${prompt}\n\n<context source="${context.subject.replaceAll('"', "'")}">\n${context.text}\n</context>`;
 }
 
-module.exports = { headerActions };
+module.exports = { headerActions, checkout, merge };

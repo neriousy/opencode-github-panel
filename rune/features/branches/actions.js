@@ -11,6 +11,7 @@ function createActions(app) {
     const Dialog = ctx.GetService("Dialog");
     const System = ctx.GetService("System");
     const Tabs = ctx.GetService("Tabs");
+    const Server = ctx.GetService("Server");
 
     /**
      * Runs a write, shows its success toast or its error, and returns what it returned.
@@ -327,6 +328,78 @@ function createActions(app) {
         }
     }
 
+    /** Why a server request failed, as its body says it. @param {ServerResponse} res */
+    function responseError(res) {
+        const body = res.json;
+        if (body !== null && typeof body === "object" && typeof body.message === "string" && body.message !== "") return body.message;
+        return res.error || res.text || `HTTP ${res.status}`;
+    }
+
+    /**
+     * A merged branch checked out in a linked worktree: removes the worktree on its server, then
+     * deletes the branch from the project root, as Electron's finishWorktree does.
+     * @param {string} cwd the worktree's folder
+     * @param {GhPanel.Overview} overview
+     * @param {GhPanel.PullRequest} pr
+     */
+    async function finishWorktree(cwd, overview, pr) {
+        const branch = overview.branch;
+        if (branch === null) return undefined;
+        const project = await attempt(() => repo.project(), undefined);
+        if (project === undefined) return undefined;
+        const ok = await Dialog.ConfirmAsync({
+            title: t("branches.finish.worktree.title", { branch }),
+            body: t("branches.finish.worktree.description", { number: String(pr.number), directory: cwd }),
+            confirmLabel: t("branches.finish.worktree.confirm"),
+        });
+        if (!ok) return undefined;
+        const server = rpc.server();
+        /** @param {boolean} force */
+        const remove = (force) =>
+            Server.RequestAsync("DELETE", "/api/worktree", { projectID: project.id, directory: cwd, force }, server === undefined ? {} : { server });
+        /** @param {ServerResponse} res */
+        const fail = (res) => {
+            throw new Error(responseError(res));
+        };
+        const removed = await remove(false).then(
+            (res) => (res.ok ? true : fail(res)),
+            (error) => fail({ ok: false, status: 0, error: format.message(error), json: null, text: "" })
+        ).catch(async (error) => {
+            const message = format.message(error);
+            if (!/modified or untracked|--force/i.test(message)) {
+                Toast.Error(t("branches.finish.worktree.failed"), message);
+                return false;
+            }
+            const force = await Dialog.ConfirmAsync({
+                title: t("branches.finish.worktree.forceTitle"),
+                body: t("branches.finish.worktree.forceDescription", { directory: cwd }),
+                confirmLabel: t("branches.finish.worktree.forceConfirm"),
+                destructive: true,
+            });
+            if (!force) return false;
+            return remove(true).then(
+                (res) => (res.ok ? true : fail(res)),
+                (failure) => fail({ ok: false, status: 0, error: format.message(failure), json: null, text: "" })
+            ).catch((failure) => {
+                Toast.Error(t("branches.finish.worktree.failed"), format.message(failure));
+                return false;
+            });
+        });
+        if (!removed) return undefined;
+        const open = [{ label: t("branches.finish.worktree.openRoot"), run: () => openFolder(project.root) }];
+        const branches = (await attempt(() => rpc.call("branches", { cwd: project.root }, { rank: 1 }), undefined)) ?? [];
+        const tip = branches.find((item) => !item.remote && item.name === branch)?.sha;
+        if (!(await dropMerged(project.root, branch, tip, pr))) {
+            Toast.Show({ title: t("branches.finish.worktree.removed"), actions: open });
+            return true;
+        }
+        const name = Data.repoOf(overview);
+        if (name !== undefined) require("../work/git.js").linkIssue(app, name, branch, undefined);
+        Toast.Show({ variant: "success", title: t("branches.finish.worktree.done", { branch }), actions: open });
+        refresh();
+        return true;
+    }
+
     return {
         attempt,
         write,
@@ -348,6 +421,7 @@ function createActions(app) {
         markReady,
         mergePullRequest,
         finishBranch,
+        finishWorktree,
         openFolder,
         copy,
     };

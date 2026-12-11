@@ -2,46 +2,11 @@
 // and what the current branch has that no remote has yet. Cached in the shared query store under
 // keys starting with "branches", so this feature's writes can drop them all at once.
 
-/**
- * A branch as the server reports it (src/schemas.ts Branch).
- * @typedef {{
- *   name: string,
- *   remote: boolean,
- *   current: boolean,
- *   upstream: string | null,
- *   ahead: number,
- *   behind: number,
- *   gone: boolean,
- *   sha: string,
- *   date: number,
- *   subject: string,
- *   worktree?: string
- * }} Branch
- */
-
 const LIST_MS = 30_000;
 const PULLS_MS = 120_000;
 const ITEM_MS = 60_000;
 
-/**
- * The pull request of a branch: the open one, else a finished one only while the branch still
- * points at its head.
- * @param {GhPanel.Pulls | undefined} pulls
- * @param {string | null | undefined} branch
- * @param {string | null | undefined} [tip]
- * @param {string | null | undefined} [defaultBranch]
- * @returns {GhPanel.PullRequest | undefined}
- */
-function pullFor(pulls, branch, tip, defaultBranch) {
-    if (pulls === undefined || !branch) return undefined;
-    const matching = pulls.items.filter((item) => item.head === branch && !item.cross);
-    const open = matching.find((item) => item.state === "OPEN");
-    if (open !== undefined) return open;
-    if (branch === defaultBranch) return undefined;
-    const done = matching[0];
-    if (done === undefined || !tip || !done.sha) return done;
-    return done.sha === tip ? done : undefined;
-}
+const { pullFor } = require("../../repo.js");
 
 /** @param {{ name: string, remote: boolean }} branch */
 function shortName(branch) {
@@ -176,17 +141,11 @@ function createData(app, cwd) {
         const base = overview()?.defaultBranch;
         return (name, tip) => {
             const matching = byHead.get(name);
-            if (matching === undefined) return undefined;
-            const open = matching.find((item) => item.state === "OPEN");
-            if (open !== undefined) return open;
-            if (name === base) return undefined;
-            const done = matching[0];
-            if (done === undefined || !tip || !done.sha) return done;
-            return done.sha === tip ? done : undefined;
+            return matching === undefined ? undefined : pullFor({ error: null, items: matching }, name, tip, base);
         };
     }
 
-    /** @param {Branch} branch */
+    /** @param {GhPanel.Branch} branch */
     function prOf(branch) {
         return prFor(shortName(branch), branch.sha);
     }
@@ -253,4 +212,4 @@ function createData(app, cwd) {
     };
 }
 
-module.exports = { pullFor, shortName, repoOf, itemRefOf, folderOf, samePath, issueFromBranch, closingRefs, createData };
+module.exports = { shortName, repoOf, itemRefOf, folderOf, samePath, issueFromBranch, closingRefs, createData };

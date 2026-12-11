@@ -72,5 +72,22 @@
   "activity.triage.progress": "{{reviewed}} of {{total}} reviewed · {{approved}} approved · {{skipped}} skipped · {{waiting}} waiting",
   "activity.triage.title": "Triage",
   "activity.undo": "Undo",
-  "activity.withComment": "with comment"
+  "activity.withComment": "with comment",
+  "agent.addToChat": "Add to chat",
+  "agent.newSession": "Work on it in a new session",
+  "agent.preset.address": "Ask the agent to address review comments",
+  "agent.preset.checks": "Ask the agent to fix failing checks",
+  "agent.preset.fix": "Ask the agent to fix it",
+  "agent.preset.investigate": "Ask the agent to investigate",
+  "agent.preset.look": "Ask the agent to look at it",
+  "agent.preset.review": "Ask the agent to review it",
+  "agent.prompt.address": "Address the unresolved review comments on {{ref}} (attached). Make the changes on this branch and say how each comment was handled.",
+  "agent.prompt.checks": "The checks on {{ref}} are failing (details attached). Find the cause and fix it.",
+  "agent.prompt.fix": "Fix {{ref}} (attached). Make the change, add or update tests, and summarize what you did.",
+  "agent.prompt.investigate": "Investigate {{ref}} (attached). Find the likely cause and where in this codebase it would be fixed. Don't change code yet.",
+  "agent.prompt.look": "Look at {{ref}} (attached) and tell me what it is about and what it would take here.",
+  "agent.prompt.review": "Review {{ref}} (attached): correctness, edge cases, missing tests. List concrete problems with file and line.",
+  "agent.reading": "Reading {{ref}}…",
+  "agent.session.issue": "#{{number}} {{title}}",
+  "agent.session.pr": "Review #{{number}} {{title}}"
 }

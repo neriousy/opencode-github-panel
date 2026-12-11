@@ -101,33 +101,44 @@ async function startSession(app, spec) {
     return launch(app, { directory: spec.directory === undefined ? session.directory : spec.directory, title: spec.title, prompt: spec.prompt });
 }
 
-/** Quotes text into the composer of the routed session. @param {GhPanel.App} app @param {string} text */
-function addToChat(app, text) {
-    const Composer = app.ctx.GetService("Composer");
-    const Toast = app.ctx.GetService("Toast");
-    if (!Composer.Quotable()) {
-        Toast.Error(app.t("work.toast.noComposer"));
-        return;
-    }
-    Composer.AttachQuote({ text });
-    Toast.Success(app.t("work.toast.added"));
+/**
+ * Quotes text into the composer of the routed session, with a label and source when the caller has them.
+ * @param {GhPanel.App} app
+ * @param {string} text
+ * @param {{ label?: string, source?: string }} [options]
+ */
+function addToChat(app, text, options) {
+    return attach(app, { text }, undefined, options);
 }
 
 /**
  * Quotes context into this session's next prompt; with a prompt, fills an empty composer with it too.
- * @param {GhPanel.App} app @param {Context} context @param {string} [prompt]
+ * The options carry Electron's label and source for a caller that only has raw text.
+ * @param {GhPanel.App} app
+ * @param {{ text: string, label?: string, subject?: string }} context
+ * @param {string} [prompt]
+ * @param {{ label?: string, source?: string }} [options]
  */
-function attach(app, context, prompt) {
+function attach(app, context, prompt, options) {
+    const more = options === undefined ? {} : options;
     const Composer = app.ctx.GetService("Composer");
     const Toast = app.ctx.GetService("Toast");
     if (!Composer.Quotable()) {
         Toast.Error(app.t("work.toast.noComposer"));
         return false;
     }
-    Composer.AttachQuote({ text: context.text, label: context.label, source: context.subject });
-    if (prompt !== undefined && Composer.Text().trim() === "") Composer.SetText(prompt);
+    const label = more.label ?? context.label;
+    const source = more.source ?? context.subject;
+    Composer.AttachQuote({
+        text: context.text,
+        ...(label === undefined ? {} : { label }),
+        ...(source === undefined ? {} : { source }),
+    });
+    if (prompt !== undefined && Composer.Text().trim() === "") {
+        Composer.SetText(prompt);
+    }
     Composer.Focus();
-    Toast.Success(app.t("work.toast.attached", { label: context.label }));
+    Toast.Success(label === undefined ? app.t("work.toast.added") : app.t("work.toast.attached", { label }));
     return true;
 }
 

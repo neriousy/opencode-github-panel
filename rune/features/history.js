@@ -9,4 +9,14 @@ function register(app) {
     app.nav.itemTabs.commit = commitTab.createTab(app);
 }
 
-module.exports = { register };
+/**
+ * Switches to History, selects the commit `sha` and scrolls its row into view.
+ * @param {GhPanel.App} app
+ * @param {View} view
+ * @param {string} sha
+ */
+function reveal(app, view, sha) {
+    graphView.reveal(app, sha);
+}
+
+module.exports = { register, reveal };

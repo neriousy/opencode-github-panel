@@ -37,6 +37,7 @@ const BEFORE = /[\w/#&.-]/;
  * @property {"run"} kind
  * @property {string} repo
  * @property {number} id
+ * @property {number | undefined} job
  */
 
 /** @typedef {ItemLink | CommitLink | RunLink} GitHubLink */
@@ -59,7 +60,7 @@ function parseGitHubLink(href) {
     }
     const run = RUN.exec(rest);
     if (run !== null) {
-        return { kind: "run", repo, id: Number(run[1]) };
+        return { kind: "run", repo, id: Number(run[1]), job: run[2] === undefined ? undefined : Number(run[2]) };
     }
     const item = ITEM.exec(rest);
     if (item !== null) {

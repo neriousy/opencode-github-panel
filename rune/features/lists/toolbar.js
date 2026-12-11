@@ -363,6 +363,7 @@ function moreButton(app, view, kind, st, ctx) {
             /** @type {MenuEntry[]} */
             const items = [
                 { id: "refresh", title: app.t("action.refresh"), icon: "refresh" },
+                { id: "new-issue", title: app.t("action.newIssue"), icon: "plus", enabled: st.repo !== undefined },
                 SEPARATOR,
                 ...(canSave ? [{ id: "save", title: app.t("lists.save.action"), icon: "plus" }] : []),
                 ...(entry === undefined
@@ -384,6 +385,7 @@ function moreButton(app, view, kind, st, ctx) {
                 return;
             }
             if (picked === "refresh") ctx.refresh();
+            else if (picked === "new-issue") require("../work.js").newIssue(app);
             else if (picked === "save") ctx.save();
             else if (picked === "rename") ctx.rename(entry);
             else if (picked === "delete") ctx.remove(entry);

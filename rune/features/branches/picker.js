@@ -7,23 +7,6 @@ const Data = require("./data.js");
 const Cleanup = require("./cleanup.js");
 const Work = require("../work.js");
 
-/**
- * A branch as the server reports it (src/schemas.ts Branch).
- * @typedef {{
- *   name: string,
- *   remote: boolean,
- *   current: boolean,
- *   upstream: string | null,
- *   ahead: number,
- *   behind: number,
- *   gone: boolean,
- *   sha: string,
- *   date: number,
- *   subject: string,
- *   worktree?: string
- * }} Branch
- */
-
 const DIALOG = "branches-picker";
 const RECENT = 5;
 const REMOTE_LIMIT = 200;
@@ -220,7 +203,7 @@ function rowsOf(app, state, data) {
         const pr = prs.get(branch.name);
         return branch.name.toLowerCase().includes(query) || (pr !== undefined && `#${pr.number}`.startsWith(query));
     };
-    /** @type {{ type: string, key: string, section?: string, branch?: Branch }[]} */
+    /** @type {{ type: string, key: string, section?: string, branch?: GhPanel.Branch }[]} */
     const rows = [];
     const section = (name, list, limit) => {
         const matched = list.filter(matches);
@@ -246,8 +229,8 @@ function rowsOf(app, state, data) {
  * @param {*} state
  * @param {*} actions
  * @param {ReturnType<typeof Data.createData>} data
- * @param {{ type: string, key: string, section?: string, branch?: Branch }[]} rows
- * @param {{ type: string, key: string, section?: string, branch?: Branch }} row
+ * @param {{ type: string, key: string, section?: string, branch?: GhPanel.Branch }[]} rows
+ * @param {{ type: string, key: string, section?: string, branch?: GhPanel.Branch }} row
  * @param {number} index
  */
 function rowNode(app, view, state, actions, data, rows, row, index) {
@@ -303,7 +286,7 @@ function rowNode(app, view, state, actions, data, rows, row, index) {
  * @param {*} state
  * @param {*} actions
  * @param {ReturnType<typeof Data.createData>} data
- * @param {Branch} branch
+ * @param {GhPanel.Branch} branch
  * @param {number} index
  */
 function pickerRow(app, view, state, actions, data, branch, index) {
@@ -452,7 +435,7 @@ function prBadge(app, pr, repo) {
  * @param {GhPanel.App} app
  * @param {*} state
  * @param {ReturnType<typeof Data.createData>} data
- * @param {Branch} branch
+ * @param {GhPanel.Branch} branch
  * @param {string} anchorKey
  * @returns {Promise<string | undefined>}
  */
@@ -511,7 +494,7 @@ async function openRowMenu(app, state, data, branch, anchorKey) {
  * @param {*} state
  * @param {*} actions
  * @param {ReturnType<typeof Data.createData>} data
- * @param {Branch} branch
+ * @param {GhPanel.Branch} branch
  * @param {string} id
  */
 async function runRowAction(app, state, actions, data, branch, id) {
@@ -576,7 +559,7 @@ async function runRowAction(app, state, actions, data, branch, id) {
  * @param {*} state
  * @param {*} actions
  * @param {ReturnType<typeof Data.createData>} data
- * @param {Branch} branch
+ * @param {GhPanel.Branch} branch
  */
 async function checkout(app, state, actions, data, branch) {
     if (branch.current) return;

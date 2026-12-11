@@ -19,6 +19,8 @@ function create(ctx, prefs, signals) {
     const Sessions = ctx.GetService("Sessions");
     /** @type {Map<string, GhPanel.ItemKind>} */
     const hints = new Map();
+    /** Sections and jobs a tab was asked to show, by instance, until it reads them. @type {Map<string, GhPanel.NavFocus>} */
+    const focuses = new Map();
     /** @type {string | undefined} */
     let page;
 
@@ -73,6 +75,15 @@ function create(ctx, prefs, signals) {
         return undefined;
     }
 
+    /**
+     * Remembers a section or job the tab should show when it renders (or is focused).
+     * @param {string} instance
+     * @param {GhPanel.NavFocus} want
+     */
+    function request(instance, want) {
+        focuses.set(instance, { ...(focuses.get(instance) ?? {}), ...want });
+    }
+
     /** @param {GhPanel.TabTarget} target */
     function openTab(target) {
         const current = session();
@@ -112,13 +123,21 @@ function create(ctx, prefs, signals) {
         openItem(item) {
             /** @type {GhPanel.TabTarget} */
             const target = { kind: "item", repo: item.repo, number: item.number };
+            const instance = tabId(target);
             if (item.kind !== undefined) {
-                hints.set(tabId(target), item.kind);
+                hints.set(instance, item.kind);
+            }
+            if (item.section !== undefined) {
+                request(instance, { section: item.section });
             }
             openTab(target);
         },
         openRun(run) {
-            openTab({ kind: "run", repo: run.repo, id: run.id });
+            const target = /** @type {GhPanel.TabTarget} */ ({ kind: "run", repo: run.repo, id: run.id });
+            if (run.job !== undefined) {
+                request(tabId(target), { job: run.job });
+            }
+            openTab(target);
         },
         openCommit(commit) {
             openTab({ kind: "commit", repo: commit.repo, sha: commit.sha });
@@ -151,6 +170,15 @@ function create(ctx, prefs, signals) {
         hint(instance) {
             return hints.get(instance);
         },
+        focus(instance) {
+            const want = focuses.get(instance);
+            if (want === undefined) {
+                return undefined;
+            }
+            focuses.delete(instance);
+            return want;
+        },
+        focusers: {},
         tabId,
         parseTab,
     };

@@ -155,15 +155,6 @@ function parseItemUrl(href) {
     return { repo: `${match[1]}/${match[2]}`, number: Number(match[3]) };
 }
 
-/** The pull request a branch belongs to: an open one first, else the most recent. */
-function pullFor(pulls, branch) {
-    if (pulls === undefined || pulls === null || branch === null || branch === undefined) {
-        return undefined;
-    }
-    const matching = pulls.items.filter((item) => item.head === branch && !item.cross);
-    return matching.find((item) => item.state === "OPEN") ?? matching[0];
-}
-
 /** What the agent reads about an item, as the Electron panel quotes it. */
 function itemContext(item) {
     const kind = item.kind === "pr" ? "pull request" : "issue";
@@ -227,4 +218,4 @@ function clip(text, limit) {
     return text.length > limit ? `${text.slice(0, limit)}…` : text;
 }
 
-module.exports = { item, reviews, meta, branches, branchPulls, refresh, patch, watch, allowed, local, linkedIssue, issueFromBranch, parseItemUrl, pullFor, itemContext };
+module.exports = { item, reviews, meta, branches, branchPulls, refresh, patch, watch, allowed, local, linkedIssue, issueFromBranch, parseItemUrl, itemContext };

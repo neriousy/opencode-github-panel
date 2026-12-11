@@ -79,7 +79,7 @@ function draft(app, model) {
 
 /** Quotes the item into the routed session's composer. */
 function addToChat(app, model) {
-    require("../work.js").addToChat(app, Data.itemContext(model.item).text);
+    require("../work.js").attach(app, Data.itemContext(model.item));
 }
 
 /** Opens the Start working dialog for the issue. */

@@ -8,19 +8,7 @@
  * @returns {boolean} whether the composer took it
  */
 function quote(app, context, prompt) {
-    const Composer = app.ctx.GetService("Composer");
-    const Toast = app.ctx.GetService("Toast");
-    if (!Composer.Quotable()) {
-        Toast.Error(app.t("pr.noComposer"));
-        return false;
-    }
-    Composer.AttachQuote({ text: context.text, label: context.label, source: context.subject });
-    if (prompt !== undefined && prompt !== "" && Composer.Text().trim() === "") {
-        Composer.SetText(prompt);
-    }
-    Composer.Focus();
-    Toast.Success(app.t("pr.attached", { label: context.label }));
-    return true;
+    return require("../work.js").attach(app, context, prompt);
 }
 
 module.exports = { quote };

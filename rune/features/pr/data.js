@@ -10,36 +10,6 @@ const DRAFTS_MS = 30_000;
 const RUNS_MS = 20_000;
 const MAX_DOCS = 40;
 
-/**
- * A changed file from `prFiles`.
- * @typedef {{ path: string, previous: string | null, status: string, additions: number, deletions: number, patch: string | null }} ChangedFile
- */
-
-/**
- * A review thread and its comments.
- * @typedef {{ id: string, resolved: boolean, outdated: boolean, path: string, line: number | null, side: string, comments: { id: string, author: string, body: string, created: string, hunk: string }[] }} Thread
- */
-
-/**
- * A submitted review.
- * @typedef {{ id: string, author: string, state: string, body: string, submitted: string | null }} Review
- */
-
-/**
- * A pull request's reviews and inline threads.
- * @typedef {{ reviews: Review[], threads: Thread[], mine: boolean }} Reviews
- */
-
-/**
- * One inline comment of a draft review.
- * @typedef {{ id: string, path: string, line: number, side: "LEFT" | "RIGHT", startLine: number | null, body: string, source: "agent" | "user", edited: boolean }} DraftComment
- */
-
-/**
- * A review the panel edits and submits.
- * @typedef {{ sessionID: string, repo: string, number: number, sha: string, summary: string, event: "COMMENT" | "APPROVE" | "REQUEST_CHANGES", note: string, source: "agent" | "user", comments: DraftComment[], createdAt: number, updatedAt: number }} DraftReview
- */
-
 /** @param {GhPanel.Item} item @returns {string} */
 function headOf(item) {
     return item.pr === null || item.pr === undefined ? "" : item.pr.sha;
@@ -54,7 +24,7 @@ function itemKey(item) {
  * The pull request's changed files at its head.
  * @param {GhPanel.App} app
  * @param {GhPanel.Item} item
- * @returns {GhPanel.QueryEntry<ChangedFile[]>}
+ * @returns {GhPanel.QueryEntry<GhPanel.ChangedFile[]>}
  */
 function files(app, item) {
     const head = headOf(item);
@@ -71,7 +41,7 @@ function files(app, item) {
  * switching sections never reads them twice.
  * @param {GhPanel.App} app
  * @param {GhPanel.Item} item
- * @returns {GhPanel.QueryEntry<Reviews>}
+ * @returns {GhPanel.QueryEntry<GhPanel.Reviews>}
  */
 function reviews(app, item) {
     return app.store.query(["item", item.repo, item.number, "reviews"], (rank) => app.rpc.call("reviews", { repo: item.repo, number: item.number }, { rank }), {
@@ -91,7 +61,7 @@ function sessionId(app) {
  * A server without the review methods keeps none.
  * @param {GhPanel.App} app
  * @param {GhPanel.Item} item
- * @returns {GhPanel.QueryEntry<DraftReview[]>}
+ * @returns {GhPanel.QueryEntry<GhPanel.DraftReview[]>}
  */
 function drafts(app, item) {
     const id = sessionId(app);
@@ -103,7 +73,7 @@ function drafts(app, item) {
     );
 }
 
-/** @param {GhPanel.App} app @param {GhPanel.Item} item @returns {DraftReview | undefined} */
+/** @param {GhPanel.App} app @param {GhPanel.Item} item @returns {GhPanel.DraftReview | undefined} */
 function draft(app, item) {
     const entry = drafts(app, item);
     return entry.data === undefined || entry.data === null ? undefined : entry.data[0];
@@ -279,8 +249,8 @@ function anchored(patch, comment) {
 
 /**
  * The comments a newer head moved out of the diff.
- * @param {ChangedFile[]} files
- * @param {DraftComment[]} comments
+ * @param {GhPanel.ChangedFile[]} files
+ * @param {GhPanel.DraftComment[]} comments
  */
 function moved(files, comments) {
     return comments.filter((comment) => {
@@ -291,7 +261,7 @@ function moved(files, comments) {
 
 /**
  * A file's changes as a unified patch, with the `---`/`+++` paths `Diff.FromPatch` reads.
- * @param {ChangedFile[]} files
+ * @param {GhPanel.ChangedFile[]} files
  */
 function patchText(files) {
     const parts = [];
@@ -311,7 +281,7 @@ function patchText(files) {
  * time, so each open file gets its own; `MAX_DOCS` keeps them within the host's budget.
  * @param {GhPanel.App} app
  * @param {GhPanel.Item} item
- * @param {ChangedFile} file
+ * @param {GhPanel.ChangedFile} file
  * @returns {{ doc: DiffDocument | null, error: string | null }}
  */
 function diffDocument(app, item, file) {
@@ -386,7 +356,7 @@ function diffHeight(patch) {
  * What the agent reads about a pull request: the description, unresolved threads, reviews,
  * changed files and comments, as the Electron panel quotes it.
  * @param {GhPanel.Item} item
- * @param {{ reviews?: Reviews, files?: ChangedFile[] }} [extra]
+ * @param {{ reviews?: GhPanel.Reviews, files?: GhPanel.ChangedFile[] }} [extra]
  * @returns {{ label: string, subject: string, text: string }}
  */
 function context(item, extra) {
@@ -472,7 +442,7 @@ function context(item, extra) {
 /**
  * What the agent reads about one review thread.
  * @param {GhPanel.Item} item
- * @param {Thread} thread
+ * @param {GhPanel.ReviewThread} thread
  */
 function threadContext(item, thread) {
     const short = thread.path.split("/").pop();
@@ -483,7 +453,7 @@ function threadContext(item, thread) {
     };
 }
 
-/** @param {Thread} thread */
+/** @param {GhPanel.ReviewThread} thread */
 function threadLines(thread) {
     const first = thread.comments[0];
     const hunk = first === undefined ? "" : first.hunk.split("\n").slice(-6).join("\n");
@@ -523,16 +493,20 @@ function clip(text, limit) {
 }
 
 /**
- * The run a GitHub Actions URL points at.
+ * The run, and the job when the URL names one, a GitHub Actions URL points at.
  * @param {string | null} url
- * @returns {{ repo: string, id: number } | undefined}
+ * @returns {{ repo: string, id: number, job?: number } | undefined}
  */
 function parseRunUrl(url) {
     if (url === null) {
         return undefined;
     }
-    const match = /^https?:\/\/(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+)\/actions\/runs\/(\d+)/.exec(url);
-    return match === null ? undefined : { repo: `${match[1]}/${match[2]}`, id: Number(match[3]) };
+    const match = /^https?:\/\/(?:www\.)?github\.com\/([\w.-]+)\/([\w.-]+)\/actions\/runs\/(\d+)(?:\/jobs?\/(\d+))?/.exec(url);
+    if (match === null) {
+        return undefined;
+    }
+    const found = { repo: `${match[1]}/${match[2]}`, id: Number(match[3]) };
+    return match[4] === undefined ? found : { ...found, job: Number(match[4]) };
 }
 
 module.exports = {

@@ -36,6 +36,197 @@ declare namespace GhPanel {
         files: FileChange[];
     }
 
+    /** A branch, tag or HEAD decoration on a commit (`log`). */
+    interface Ref {
+        name: string;
+        kind: "head" | "local" | "remote" | "tag";
+    }
+
+    /** One commit of `log`, newest first. */
+    interface Commit {
+        hash: string;
+        parents: string[];
+        author: string;
+        email: string;
+        date: number;
+        subject: string;
+        refs: Ref[];
+    }
+
+    /** What the current branch has that no remote has yet (`outgoing`). */
+    interface Outgoing {
+        unpushed: Commit[];
+        base: string | null;
+        ahead: number;
+    }
+
+    /** A local or remote branch (`branches`). */
+    interface Branch {
+        name: string;
+        remote: boolean;
+        current: boolean;
+        upstream: string | null;
+        ahead: number;
+        behind: number;
+        gone: boolean;
+        sha: string;
+        date: number;
+        subject: string;
+        /** The folder of another worktree this local branch is checked out in. */
+        worktree?: string;
+    }
+
+    /** One comment of a review thread. */
+    interface ReviewThreadComment {
+        id: string;
+        author: string;
+        body: string;
+        created: string;
+        hunk: string;
+    }
+
+    /** An inline review thread on a pull request. */
+    interface ReviewThread {
+        id: string;
+        resolved: boolean;
+        outdated: boolean;
+        path: string;
+        line: number | null;
+        side: string;
+        comments: ReviewThreadComment[];
+    }
+
+    /** A submitted review. */
+    interface Review {
+        id: string;
+        author: string;
+        state: string;
+        body: string;
+        submitted: string | null;
+    }
+
+    /** A pull request's reviews and inline review threads (`reviews`). */
+    interface Reviews {
+        reviews: Review[];
+        threads: ReviewThread[];
+        mine: boolean;
+    }
+
+    /** A changed file with its unified diff, when GitHub returns one (`prFiles`). */
+    interface ChangedFile {
+        path: string;
+        previous: string | null;
+        status: string;
+        additions: number;
+        deletions: number;
+        patch: string | null;
+    }
+
+    /** One inline comment of a draft review. */
+    interface DraftComment {
+        id: string;
+        path: string;
+        line: number;
+        side: "LEFT" | "RIGHT";
+        startLine: number | null;
+        body: string;
+        source: "agent" | "user";
+        edited: boolean;
+    }
+
+    /** A review kept by the server part until the user submits it (`reviewDrafts`). */
+    interface DraftReview {
+        sessionID: string;
+        repo: string;
+        number: number;
+        sha: string;
+        summary: string;
+        event: "COMMENT" | "APPROVE" | "REQUEST_CHANGES";
+        note: string;
+        source: "agent" | "user";
+        comments: DraftComment[];
+        createdAt: number;
+        updatedAt: number;
+    }
+
+    type AgentKind = "comment" | "close" | "reopen" | "label" | "assign" | "uncomment" | "other";
+    type AgentStatus = "proposed" | "approved" | "running" | "done" | "failed" | "skipped" | "undone";
+
+    /** What an agent action does: the comment, the close reason, the labels or people to add and remove. */
+    interface AgentPayload {
+        body?: string;
+        reason?: StateReason;
+        duplicateOf?: number;
+        add?: string[];
+        remove?: string[];
+        commentId?: number;
+        /** The command line of a `gh` command the agent ran in the shell. */
+        command?: string;
+    }
+
+    /** What running an action changed, for its undo. */
+    interface AgentResult {
+        commentId?: number;
+        url?: string;
+        reason?: StateReason;
+        added?: string[];
+        removed?: string[];
+        noop?: boolean;
+    }
+
+    /** A GitHub write an agent proposed, ran or the user undid, per session (`agentActions`). */
+    interface AgentAction {
+        id: string;
+        sessionID: string;
+        batch: string;
+        repo: string;
+        number: number;
+        item: "issue" | "pr" | null;
+        title: string;
+        kind: AgentKind;
+        payload: AgentPayload;
+        note: string;
+        status: AgentStatus;
+        error: string | null;
+        result: AgentResult | null;
+        source: "tool" | "shell" | "user";
+        undoOf: string | null;
+        undoneBy: string | null;
+        edited?: boolean;
+        original?: AgentPayload;
+        round?: number;
+        createdAt: number;
+        updatedAt: number;
+    }
+
+    /** A triage run of a session, kept with its queue. */
+    interface AgentTriage {
+        repo: string;
+        kind: "issue" | "pr";
+        query: string | null;
+        numbers: number[];
+        rules: string;
+        replies: SavedReply[];
+        batch: number;
+        total: number;
+        round: number;
+        reviewed: number[];
+        checkedAt: number;
+        createdAt: number;
+    }
+
+    /** One session's agent actions, whether its writes run without asking, and its triage run. */
+    interface AgentQueue {
+        auto: boolean;
+        actions: AgentAction[];
+        triage?: AgentTriage;
+    }
+
+    /** A comment text the user reuses, per repository. */
+    interface SavedReply {
+        name: string;
+        body: string;
+    }
     interface Label {
         name: string;
         color: string;

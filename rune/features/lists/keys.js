@@ -125,7 +125,7 @@ function onKey(app, context, state, kind, event) {
     }
     else if (key === "Enter") row.openItem(app, items[current], false);
     else if (key === "mod+Enter") row.openItem(app, items[current], true);
-    else if (key === "a") require("../work.js").addToChat(app, row.itemContext(`${items[current].kind === "pr" ? "Pull request" : "Issue"} #${items[current].number}: ${items[current].title}`, items[current]));
+    else if (key === "a") task.spawn(() => require("../agent.js").pick(app, { repo: items[current].repo, number: items[current].number }, "agent:chat"));
     else if (key === "." || key === "shift+f10") void row.openRowMenu(app, context, kind, state, items[current], `lists-${kind}-row-${items[current].number}-actions`, undefined);
 }
 

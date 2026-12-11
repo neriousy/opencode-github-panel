@@ -40,11 +40,11 @@ function links(app) {
  */
 function openTarget(app, target) {
     if (target.kind === "item") {
-        app.nav.openItem({ repo: target.repo, number: target.number, kind: target.type });
+        app.nav.openItem({ repo: target.repo, number: target.number, kind: target.type, section: target.files ? "files" : undefined });
         return;
     }
     if (target.kind === "run") {
-        app.nav.openRun({ repo: target.repo, id: target.id });
+        app.nav.openRun({ repo: target.repo, id: target.id, job: target.job });
         return;
     }
     app.nav.openCommit({ repo: target.repo, sha: target.sha });

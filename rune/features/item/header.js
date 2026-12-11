@@ -173,7 +173,7 @@ async function openMore(app, model) {
     const item = model.item;
     /** @type {MenuEntry[]} */
     const items = [
-        { id: "add-chat", title: app.t("item.action.addToChat"), icon: "bubble-5" },
+        ...require("../agent.js").menuItems(app, { repo: item.repo, number: item.number }, item.kind),
         { kind: "separator" },
         { id: "open-github", title: app.t("item.action.openOnGitHub"), icon: "square-arrow-top-right" },
         { id: "copy-link", title: app.t("item.action.copyLink"), icon: "link" },
@@ -188,7 +188,7 @@ async function openMore(app, model) {
     if (picked === null || picked === undefined) {
         return;
     }
-    if (picked === "add-chat") return Actions.addToChat(app, model);
+    if (picked.startsWith("agent:")) return require("../agent.js").pick(app, { repo: item.repo, number: item.number }, picked);
     if (picked === "open-github") return Actions.openOnGitHub(app, model);
     if (picked === "copy-link") return Actions.copyLink(app, model);
     if (picked === "refresh") return Data.refresh(app, item.repo, item.number);
@@ -218,7 +218,7 @@ function linkedWork(app, model) {
     const names = own.map((branch) => branch.name);
     const pulls = Data.branchPulls(app, cwd, names, true).data;
     const opened = names.flatMap((name) => {
-        const pr = Data.pullFor(pulls, name);
+        const pr = app.repo.pullFor(pulls, name, undefined, model.overview === null || model.overview === undefined ? undefined : model.overview.defaultBranch);
         const ref = pr === undefined ? undefined : Data.parseItemUrl(pr.url);
         return ref === undefined ? [] : [ref];
     });

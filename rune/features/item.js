@@ -16,6 +16,7 @@ function register(app) {
     const folds = Folds.create(app);
     app.nav.itemTabs.item = (view, props, target) => (target.kind === "item" ? View.tab(app, view, props, target, state, edit, folds) : null);
     app.nav.labels.item = (view, props, target) => (target.kind === "item" ? View.label(app, view, props, target) : null);
+    app.nav.focusers.item = (instance, target, want) => View.applyFocus(app, instance, want);
 }
 
 module.exports = { register };

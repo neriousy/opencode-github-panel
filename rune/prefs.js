@@ -9,7 +9,14 @@ const DEFAULTS = {
     issueMine: false,
     headerChip: true,
     compactRows: false,
-    foldItems: false,
+    // Electron's `foldItems ?? true`: long, bot and resolved entries start folded.
+    foldItems: true,
+    prPreset: "open",
+    issuePreset: "open",
+    savedSearches: [],
+    seen: {},
+    listSort: {},
+    savedReplies: [],
 };
 
 /**
