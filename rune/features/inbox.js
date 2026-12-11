@@ -33,6 +33,7 @@ let marking = false;
 /** @param {GhPanel.App} app */
 function register(app) {
     app.nav.pages.inbox = (view) => inboxPage(app, view);
+    const Layout = app.ctx.GetService("Layout");
 
     // InboxView's own signal and folds start fresh each time the page opens.
     const openInbox = app.nav.openInbox;
@@ -58,7 +59,8 @@ function register(app) {
         let waited = 0;
         while (!disposed) {
             await task.wait(1);
-            if (app.nav.page() !== "inbox") {
+            const sessionID = app.repo.sessionId();
+            if (app.nav.page() !== "inbox" || sessionID === undefined || !Layout.RegionOpen(sessionID)) {
                 waited = 0;
                 continue;
             }
@@ -77,7 +79,7 @@ function register(app) {
  * @param {View} view
  */
 function inboxPage(app, view) {
-    return view.Memo("ghp-inbox", `${app.signals.changed.Version()}:${app.signals.nav.Version()}`, () => {
+    return view.Memo("ghp-inbox", `${app.signals.changed.Version()}:${app.signals.nav.Version()}:${app.ctx.GetService("I18n").Locale().id}`, () => {
         const entry = inboxQuery(app);
         const children = [toolbar(app, view, entry)];
         if (entry.data === undefined) {

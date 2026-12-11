@@ -30,6 +30,24 @@ function createView(app) {
     /** @type {{ limit: number, selected?: string, reveal?: string, scrollTo?: number, scope?: string, cwd: string, data?: any[], busy?: string }} */
     const state = { limit: INITIAL_LIMIT, cwd: "" };
     states.set(app, state);
+    // The same folder on another server is another checkout: do not keep its log as placeholder data.
+    const Sessions = app.ctx.GetService("Sessions");
+    const routed = Sessions.Routed();
+    let server = routed === undefined || routed === null ? undefined : routed.serverId;
+    Sessions.RoutedChanged.Connect((next) => {
+        const nextServer = next === undefined || next === null ? undefined : next.serverId;
+        if (server !== undefined && nextServer !== undefined && nextServer !== server) {
+            state.data = undefined;
+            state.cwd = "";
+            state.selected = undefined;
+            state.reveal = undefined;
+            state.scrollTo = 0;
+            state.scope = undefined;
+        }
+        if (nextServer !== undefined) {
+            server = nextServer;
+        }
+    });
     return (view) => view.Memo("ghp-history", version(app, view), () => render(app, view, state));
 }
 
@@ -193,7 +211,7 @@ function body(app, state, cwd, scope, data, overview, I18n) {
             ? undefined
             : app.store.query(
                   ["history", "branchPulls", cwd, names.join("\n")],
-                  (rank) => app.rpc.call("branchPulls", { cwd, names, fresh: false }, { rank }),
+                  (rank) => app.rpc.call("branchPulls", { cwd, names, fresh: rank === 2 }, { rank }),
                   { staleMs: 120_000 }
               );
     const detail =

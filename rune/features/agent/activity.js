@@ -7,6 +7,7 @@ const ui = require("@opencode/ui");
 const data = require("./data.js");
 const edit = require("./edit.js");
 const widgets = require("../../widgets.js");
+const { cap } = require("../../limit.js");
 
 
 const TITLE = Object.freeze({ size: 12, weight: "medium", lineHeight: 18, color: "text-chrome", noWrap: true, truncate: true });
@@ -659,6 +660,7 @@ function bodyView(app, action) {
                         openBodies.delete(action.id);
                     } else {
                         openBodies.add(action.id);
+                        cap(openBodies, 200);
                     }
                     app.signals.changed.Fire();
                 },

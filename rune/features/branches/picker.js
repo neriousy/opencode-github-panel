@@ -172,8 +172,11 @@ function body(app, view, state, actions) {
 /** A version that changes whenever a row's content could: the filter, branch data, or a write ending. */
 function rowsKey(app, state, data, rows) {
     const pulls = data.branchPullsEntry();
+    const open = data.pullsEntry();
     const branches = data.branchesEntry();
-    return `${state.picker.filter.Text()}:${state.picker.showRemote}:${rows.length}:${pulls === undefined ? "" : pulls.version}:${branches === undefined ? "" : branches.version}:${state.busy ?? ""}:${app.ctx.GetService("I18n").Locale().id}`;
+    // Pull requests, branches and the item behind each badge come from the shared store; any of
+    // its answers changing can change a row.
+    return `${state.picker.filter.Text()}:${state.picker.showRemote}:${rows.length}:${pulls === undefined ? "" : pulls.version}:${open === undefined ? "" : open.version}:${branches === undefined ? "" : branches.version}:${state.busy ?? ""}:${app.store.version()}:${app.ctx.GetService("I18n").Locale().id}`;
 }
 
 /**
@@ -402,6 +405,8 @@ function pill(text, color) {
  */
 function prBadge(app, pr, repo) {
     const look = widgets.stateLook({ kind: "pr", state: pr.state, draft: pr.draft });
+    // The pull request's own repository, which a session switch cannot change under this badge.
+    const target = Data.itemRefOf(pr.url)?.repo ?? repo;
     return ui.row(
         {
             key: `pr-badge-${pr.number}`,

@@ -4,6 +4,7 @@
 const ui = require("@opencode/ui");
 const widgets = require("../../widgets.js");
 const actions = require("./actions.js");
+const { cap } = require("../../limit.js");
 
 const TITLE = Object.freeze({ size: 13, weight: "medium", lineHeight: 18, noWrap: true, truncate: true, shrink: true, minW: 0 });
 const SUB = Object.freeze({ size: 13, lineHeight: 18, noWrap: true, truncate: true, shrink: true, minW: 0 });
@@ -105,6 +106,7 @@ function steps(app, runKey, job) {
                     variant: "ghost",
                     onPress: () => {
                         passed.set(key, true);
+                        cap(passed, 300);
                         app.signals.changed.Fire();
                     },
                 }),

@@ -35,7 +35,7 @@ function register(host) {
 
 function version() {
     const editors = `${titleEditor === null ? 0 : titleEditor.Version()}:${bodyEditor === null ? 0 : bodyEditor.Version()}`;
-    return `${changed === null ? 0 : changed.Version()}:${editors}`;
+    return `${changed === null ? 0 : changed.Version()}:${editors}:${app === null ? 0 : app.ctx.GetService("I18n").Locale().id}`;
 }
 
 /** Opens the dialog in the routed session's folder. */

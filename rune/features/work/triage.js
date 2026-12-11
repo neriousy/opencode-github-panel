@@ -3,6 +3,7 @@
 // (src/triage.tsx TriageDialog and startTriage).
 
 const ui = require("@opencode/ui");
+const format = require("../../format.js");
 const form = require("./form.js");
 const prompt = require("./triage-prompt.js");
 const sessions = require("./session.js");
@@ -18,7 +19,7 @@ let batchEditor = null;
 
 /**
  * @typedef {{ kind: "pr" | "issue", repo: string, query: string | null, numbers: number[], total: number }} TriageInput
- * @typedef {{ input: TriageInput, excluded: Set<string>, busy: boolean }} TriageState
+ * @typedef {{ input: TriageInput, directory: string, excluded: Set<string>, busy: boolean }} TriageState
  * @typedef {{ repo: string, kind: "issue" | "pr", query: string | null, numbers: number[], rules: string, replies: { name: string, body: string }[], batch: number, total: number }} TriageStart
  */
 
@@ -44,14 +45,14 @@ function register(host) {
 
 function version() {
     const editors = `${rulesEditor === null ? 0 : rulesEditor.Version()}:${batchEditor === null ? 0 : batchEditor.Version()}`;
-    return `${changed === null ? 0 : changed.Version()}:${editors}:${app === null ? 0 : app.prefs.version()}`;
+    return `${changed === null ? 0 : changed.Version()}:${editors}:${app === null ? 0 : app.prefs.version()}:${app === null ? 0 : app.ctx.GetService("I18n").Locale().id}`;
 }
 
 /** @param {GhPanel.App} host @param {TriageInput} input */
 function open(host, input) {
     if (rulesEditor === null || batchEditor === null) return;
     app = host;
-    state = { input, excluded: new Set(), busy: false };
+    state = { input, directory: host.repo.directory(), excluded: new Set(), busy: false };
     const saved = host.prefs.get().triageRules;
     rulesEditor.SetText(saved === undefined ? "" : saved[input.repo] ?? "");
     batchEditor.SetText(String(prompt.BATCH));
@@ -64,7 +65,7 @@ function open(host, input) {
 function repliesOf(repo) {
     if (app === null) return [];
     const saved = app.prefs.get().savedReplies;
-    return saved === undefined ? [] : saved.filter((reply) => reply.repo === repo);
+    return Array.isArray(saved) ? saved.filter((reply) => reply.repo === repo) : [];
 }
 
 /** The first line of a reply, as its description. @param {string} body */
@@ -195,24 +196,35 @@ function start() {
     s.busy = true;
     changed?.Fire();
     app.ctx.GetService("Dialog").Close();
+    // Start opens a new session in the folder the dialog was opened for and registers the run
+    // before the prompt goes out.
+    const directory = s.directory;
     state = null;
-    // Start opens a new session in the same folder and registers the run before the prompt goes out.
-    task.spawn(() => begin(triage));
+    task.spawn(() => begin(triage, directory));
 }
 
-/** @param {TriageStart} triage */
-async function begin(triage) {
+/**
+ * @param {TriageStart} triage
+ * @param {string} directory the folder the dialog was opened in
+ */
+async function begin(triage, directory) {
     if (app === null) return;
     const what = triage.query === null ? app.t(`work.triage.noun.${triage.kind}`, { count: triage.total }) : triage.query;
     const title = app.t("work.triage.sessionTitle", { what });
-    const started = await sessions.launch(app, {
-        directory: app.repo.directory(),
-        title,
-        prompt: prompt.triagePrompt(triage),
-        focus: true,
-        before: (sessionID) => app.rpc.call("agentTriage", { sessionID, triage }, { rank: 0 }),
-    });
-    if (started !== undefined && started.sent) showActivity(started.id);
+    try {
+        const started = await sessions.launch(app, {
+            directory,
+            title,
+            prompt: prompt.triagePrompt(triage),
+            focus: true,
+            // The run belongs to the new session's checkout; a dialog left open across a
+            // session switch must still register it where the agent's tools will look.
+            before: (sessionID) => app.rpc.call("agentTriage", { sessionID, triage }, { rank: 0, directory }),
+        });
+        if (started !== undefined && started.sent) showActivity(started.id);
+    } catch (error) {
+        app.ctx.GetService("Toast").Error(app.t("toast.error"), format.message(error));
+    }
 }
 
 /** Opens the activity page once the new session is routed. @param {string} sessionID */

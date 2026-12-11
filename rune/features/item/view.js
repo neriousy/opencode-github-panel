@@ -14,6 +14,7 @@ const Composer = require("./composer.js");
 
 /** The section each open tab shows, by instance: Conversation, Files or Checks. */
 const sections = new Map();
+const { cap } = require("../../limit.js");
 
 const TAB_TEXT = Object.freeze({ size: 12, lineHeight: 18, noWrap: true, truncate: true });
 
@@ -32,6 +33,7 @@ function tab(app, view, props, target, state, edit, foldStore) {
     const wanted = app.nav.focus(instance);
     if (wanted !== undefined && wanted.section !== undefined) {
         sections.set(instance, wanted.section);
+        cap(sections, 64);
     }
     const model = Model.create(app, target, instance, state, edit, foldStore);
     if (model.item === undefined || model.item === null) {
@@ -67,6 +69,7 @@ function tab(app, view, props, target, state, edit, foldStore) {
 
 function showSection(app, instance, section) {
     sections.set(instance, section);
+    cap(sections, 64);
     app.signals.changed.Fire();
 }
 
@@ -81,6 +84,7 @@ function applyFocus(app, instance, want) {
         return;
     }
     sections.set(instance, want.section);
+    cap(sections, 64);
     app.signals.changed.Fire();
 }
 

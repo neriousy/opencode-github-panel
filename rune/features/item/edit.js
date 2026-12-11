@@ -18,6 +18,8 @@ function create(app) {
 
     /** @type {{ mode: string, options: { value: string, label?: GhPanel.Label }[], selected: string[], resolve: (value: string[] | null) => void } | null} */
     let picker = null;
+    /** Grows with each open, so the picker's memo cannot show another item's options. */
+    let pickGeneration = 0;
     /** @type {{ item: GhPanel.Item, saving: boolean, resolve: (value?: unknown) => void } | null} */
     let editor = null;
 
@@ -48,6 +50,7 @@ function create(app) {
      */
     function openPicker(mode, options, selected) {
         return new Promise((resolve) => {
+            pickGeneration += 1;
             picker = { mode, options, selected: selected.slice(), resolve };
             pickFilter.SetText("");
             Dialog.Open(`item-pick-${mode}`, { mode });
@@ -75,7 +78,7 @@ function create(app) {
 
     /** @param {View} view @param {string} mode */
     function pickView(view, mode) {
-        return view.Memo("item-pick", `${app.signals.changed.Version()}:${pickFilter.Version()}:${view.dark}`, () => {
+        return view.Memo("item-pick", `${app.signals.changed.Version()}:${pickFilter.Version()}:${view.dark}:${pickGeneration}:${app.ctx.GetService("I18n").Locale().id}`, () => {
             const query = pickFilter.Text().trim().toLowerCase();
             const visible = picker === null
                 ? []
@@ -93,7 +96,7 @@ function create(app) {
                 h: 320,
                 count: visible.length,
                 estimatedRowHeight: 28,
-                version: `${mode}:${query}:${picker === null ? "" : picker.selected.join("|")}:${view.dark}`,
+                version: `${mode}:${query}:${picker === null ? "" : picker.selected.join("|")}:${view.dark}:${pickGeneration}`,
                 rowKey: (index) => visible[index].value,
                 gap: 2,
                 renderRow(index) {
@@ -161,7 +164,7 @@ function create(app) {
                 return null;
             }
             const number = editor.item.number;
-            return view.Memo("item-text", `${app.signals.changed.Version()}:${titleField.Version()}:${bodyField.Version()}:${view.dark}`, () =>
+            return view.Memo("item-text", `${app.signals.changed.Version()}:${titleField.Version()}:${bodyField.Version()}:${view.dark}:${editor === null ? "" : editor.item.number}:${app.ctx.GetService("I18n").Locale().id}`, () =>
                 ui.col({ key: "item-text-body", w: "full", h: "full", gap: 10 }, [
                     ui.dialogHeader({ title: app.t("item.edit.dialogTitle", { number }), closeLabel: app.t("item.cancel") }),
                     ui.col({ key: "item-text-title", w: "full", gap: 4 }, [
@@ -319,6 +322,7 @@ function create(app) {
         }
         Data.patch(app, item.repo, item.number, { draft: !item.draft });
         Data.refresh(app, item.repo, item.number);
+        app.store.invalidate(["branches"]);
     }
 
     return { labels, people, milestone, text, draft };

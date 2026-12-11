@@ -113,6 +113,7 @@ async function ask(app, ref, preset, mode) {
         return;
     }
     asking.add(label);
+    const directory = app.repo.directory();
     const Toast = app.ctx.GetService("Toast");
     let pending;
     const timer = task.delay(0.5, () => {
@@ -122,6 +123,7 @@ async function ask(app, ref, preset, mode) {
         const context = await require("./work/session.js").contextOf(app, ref);
         if (pending !== undefined) {
             pending.Dismiss();
+            pending = undefined;
         }
         const prompt = preset === undefined ? undefined : app.t(preset === "prereview" ? "pr.preReviewPrompt" : `agent.prompt.${preset}`, { ref: label });
         if (mode === "session") {
@@ -131,13 +133,17 @@ async function ask(app, ref, preset, mode) {
                     ? label
                     : app.t(item.kind === "pr" ? "agent.session.pr" : "agent.session.issue", { number: item.number, title: item.title });
             const text = prompt === undefined ? app.t("agent.prompt.look", { ref: label }) : prompt;
-            await require("./work.js").startSession(app, { title, prompt: require("./work/session.js").withContext(text, context) });
+            await require("./work.js").startSession(app, { title, prompt: require("./work/session.js").withContext(text, context), directory });
             return;
         }
         require("./work.js").attach(app, context, prompt);
     } catch (error) {
         Toast.Error(app.t("toast.error"), require("../format.js").message(error));
     } finally {
+        // A failed read must not leave the reading toast up for good.
+        if (pending !== undefined) {
+            pending.Dismiss();
+        }
         task.cancel(timer);
         asking.delete(label);
     }

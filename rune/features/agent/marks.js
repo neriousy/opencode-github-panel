@@ -5,6 +5,7 @@
 const ui = require("@opencode/ui");
 const data = require("./data.js");
 const edit = require("./edit.js");
+const { cap } = require("../../limit.js");
 
 
 // Items whose proposed comment shows in full in this window.
@@ -103,6 +104,7 @@ function dock(app, view, sessionID, action) {
                             expanded.delete(action.id);
                         } else {
                             expanded.add(action.id);
+                            cap(expanded, 100);
                         }
                         app.signals.changed.Fire();
                     },

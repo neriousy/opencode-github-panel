@@ -12,7 +12,8 @@ function register(app) {
         at: "session.header",
         order: 30,
         render(view, props) {
-            return view.Memo(`ghp-chip-${props.sessionId === undefined ? "" : props.sessionId}`, version(app), () =>
+            // The slot draws in two rows; which one is active decides whether the chip belongs here.
+            return view.Memo(`ghp-chip-${props.sessionId === undefined ? "" : props.sessionId}`, `${version(app)}:${String(props.active)}`, () =>
                 chip(app, props)
             );
         },
@@ -21,7 +22,7 @@ function register(app) {
 
 /** @param {GhPanel.App} app */
 function version(app) {
-    return `${app.signals.changed.Version()}:${app.prefs.version()}`;
+    return `${app.signals.changed.Version()}:${app.prefs.version()}:${app.ctx.GetService("I18n").Locale().id}`;
 }
 
 /**

@@ -27,6 +27,14 @@ function create(app) {
                 app.signals.changed.Fire();
             });
             editors.set(key, editor);
+            // Each tab keeps its draft; only the oldest idle tabs go once a window has opened many.
+            if (editors.size > 32) {
+                const oldest = editors.keys().next().value;
+                if (oldest !== undefined) {
+                    editors.delete(oldest);
+                    empty.delete(oldest);
+                }
+            }
         }
         return editor;
     }

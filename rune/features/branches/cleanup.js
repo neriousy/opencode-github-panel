@@ -152,7 +152,7 @@ function body(app, state, actions) {
             minH: 0,
             count: candidates.length,
             estimatedRowHeight: ROW_H,
-            version: `${candidates.length}:${JSON.stringify(state.cleanup.overrides)}:${String(state.cleanup.busy)}`,
+            version: `${candidates.length}:${JSON.stringify(state.cleanup.overrides)}:${String(state.cleanup.busy)}:${app.store.version()}`,
             rowKey: (index) => candidates[index].name,
             renderRow: (index) => cleanupRow(app, state, candidates[index], index),
         });

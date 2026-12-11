@@ -75,7 +75,7 @@ function branches(app, cwd, enabled) {
 function branchPulls(app, cwd, names, enabled) {
     return app.store.query(
         ["item", "branchPulls", cwd, names.join("\n")],
-        (rank) => app.rpc.call("branchPulls", { cwd, names, fresh: false }, { rank }),
+        (rank) => app.rpc.call("branchPulls", { cwd, names, fresh: rank === 2 }, { rank }),
         { staleMs: 120_000, enabled: enabled && names.length > 0 }
     );
 }

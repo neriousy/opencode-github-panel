@@ -3,6 +3,7 @@
 
 const widgets = require("../../widgets.js");
 const context = require("./context.js");
+const { cap } = require("../../limit.js");
 
 /** The action running for a run, so its buttons show a loader. @type {Map<string, string>} */
 const busy = new Map();
@@ -48,6 +49,7 @@ async function act(app, repo, id, kind, work, success) {
     }
     // GitHub lists a re-run as queued only after a few seconds; until then the run still reads as completed.
     reruns.set(key, Date.now() + 30_000);
+    cap(reruns, 200);
     refresh(app, repo, id);
     app.store.invalidate(["gh", repo, "runs"]);
     return true;
@@ -123,7 +125,7 @@ function copyLog(app, text) {
 async function fixSession(app, job) {
     const work = require("../work.js");
     const title = context.sessionTitle(app.t("runs.sessionTitle", { name: job.label }));
-    await work.startSession(app, { title, prompt: context.withContext(app.t("runs.promptJob"), job) });
+    await widgets.attempt(app, () => work.startSession(app, { title, prompt: context.withContext(app.t("runs.promptJob"), job) }));
 }
 
 module.exports = { perform, menu, refresh, copyLog, fixSession, busyOf, rerunAt };

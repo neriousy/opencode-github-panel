@@ -2,6 +2,7 @@
 // its composers, the refreshes it scheduled and the diff documents it has open.
 
 const format = require("../../format.js");
+const { cap } = require("../../limit.js");
 
 /** @type {WeakMap<GhPanel.App, ReturnType<typeof createState>>} */
 const states = new WeakMap();
@@ -92,6 +93,7 @@ function editor(app, key, initial) {
     if (found === undefined) {
         found = app.ctx.CreateEditor(initial === undefined ? "" : initial);
         state.editors.set(key, found);
+        cap(state.editors, 80);
         // The buttons beside a field follow its text as it changes.
         found.Changed.Connect(() => bump(app));
     }

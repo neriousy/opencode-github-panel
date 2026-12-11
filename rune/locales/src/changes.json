@@ -32,6 +32,7 @@
   "changes.amendStaged": "Amend with staged changes",
   "changes.undone": "Last commit undone",
   "changes.undoTitle": "Undo the last commit?",
+  "changes.undoMoved": "The branch's last commit changed; refresh and try again.",
   "changes.undoDescription": "“{{subject}}” is taken back; its changes stay staged.",
   "changes.amendPushed": "Amend a commit that is already pushed?",
   "changes.amendPushedDescription": "The remote branch keeps the old commit; pushing the amended one needs a force push.",

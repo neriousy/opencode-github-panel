@@ -45,7 +45,7 @@ function register(host) {
 }
 
 function version() {
-    return `${changed === null ? 0 : changed.Version()}:${branchEditor === null ? 0 : branchEditor.Version()}`;
+    return `${changed === null ? 0 : changed.Version()}:${branchEditor === null ? 0 : branchEditor.Version()}:${app === null ? 0 : app.ctx.GetService("I18n").Locale().id}`;
 }
 
 /**
@@ -70,15 +70,25 @@ async function open(host, issue) {
         return;
     }
     if (overview === null) return;
-    const repo = issue.repo ?? git.repoOf(overview);
-    if (repo === undefined) {
-        Toast.Error(t("work.toast.noRepo"));
+    const local = git.repoOf(overview);
+    const repo = issue.repo ?? local;
+    // A branch is made in this checkout, so work on an issue of another repository would land
+    // in the wrong one; open that repository's session instead.
+    if (repo === undefined || (issue.repo !== undefined && (local === undefined || local.toLowerCase() !== issue.repo.toLowerCase()))) {
+        Toast.Error(t(issue.repo === undefined ? "work.toast.noRepo" : "work.toast.otherRepo"));
         return;
     }
     const [branches, project] = await Promise.all([
         host.rpc.call("branches", { cwd }, { rank: 1 }).catch(() => []),
         projectOf(cwd),
     ]);
+    // Reading the repository can outlast a switch to another server; a branch must not be made
+    // there from this folder's data.
+    const routed = ctx.GetService("Sessions").Routed();
+    if (routed === null || routed === undefined || routed.serverId !== session.serverId) {
+        Toast.Error(t("work.toast.noRepo"));
+        return;
+    }
     const locals = branches.filter((branch) => !branch.remote);
     const existing = [overview.branch ?? "", ...locals.map((branch) => branch.name)].find(
         (name) => name !== "" && git.linkedIssue(host, repo, name) === issue.number

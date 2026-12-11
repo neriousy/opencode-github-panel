@@ -78,7 +78,9 @@ function register(app) {
         },
         render(view, props) {
             const instance = props.instance === undefined ? PANEL : props.instance;
-            return view.Memo(`ghp-${instance}`, version(app), () =>
+            // The props a tab body reads (its session and whether it is selected) belong in the
+            // memo's version: a tab becoming selected is what hands it the keyboard.
+            return view.Memo(`ghp-${instance}`, `${version(app)}:${props.sessionId}:${props.active}:${props.placement}`, () =>
                 instance === PANEL ? main(app, view, props) : item(app, view, props, instance)
             );
         },

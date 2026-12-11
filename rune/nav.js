@@ -7,6 +7,7 @@
 // `commit~owner~repo~<sha>` (`~` appears in no GitHub owner or repo name).
 
 const PANEL = "main";
+const { cap } = require("./limit.js");
 
 /**
  * @param {WindowContext} ctx
@@ -82,6 +83,7 @@ function create(ctx, prefs, signals) {
      */
     function request(instance, want) {
         focuses.set(instance, { ...(focuses.get(instance) ?? {}), ...want });
+        cap(focuses, 200);
     }
 
     /** @param {GhPanel.TabTarget} target */
@@ -126,6 +128,7 @@ function create(ctx, prefs, signals) {
             const instance = tabId(target);
             if (item.kind !== undefined) {
                 hints.set(instance, item.kind);
+                cap(hints, 200);
             }
             if (item.section !== undefined) {
                 request(instance, { section: item.section });

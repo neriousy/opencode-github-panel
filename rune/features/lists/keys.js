@@ -111,7 +111,9 @@ function onKey(app, context, state, kind, event) {
     if (items.length === 0) {
         return;
     }
+    // A refresh can leave the stored index past the new end; follow the row actually shown.
     const current = Math.min(state.active, items.length - 1);
+    state.active = current;
     const page = Math.max(1, state.visible.last - state.visible.first - 1);
     if (key === "j" || key === "ArrowDown") moveActive(app, context, state, current + 1);
     else if (key === "k" || key === "ArrowUp") moveActive(app, context, state, current - 1);

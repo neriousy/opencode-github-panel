@@ -214,7 +214,8 @@ function createActions(app) {
             t("branches.action.ready")
         );
         if (done !== undefined) {
-            store.invalidate(["branches", "item"]);
+            store.invalidate(["branches"]);
+            store.invalidate(["item", ref.repo, ref.number]);
             repo.invalidatePulls();
         }
         return done;
@@ -301,6 +302,9 @@ function createActions(app) {
         const tip = branches.find((item) => !item.remote && item.name === branch)?.sha;
         const deleted = await dropMerged(cwd, branch, tip, pr);
         if (!deleted) return undefined;
+        // The branch is gone; so is the issue it was started for.
+        const name = Data.repoOf(overview);
+        if (name !== undefined) require("../work/git.js").linkIssue(app, name, branch, undefined);
         Toast.Success(t("branches.finish.done", { base, branch }));
         refresh();
         return true;

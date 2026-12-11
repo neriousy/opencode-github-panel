@@ -46,6 +46,7 @@ function section(app, view, item, folds) {
         app.prefs.version(),
         Folds.of(app, `files:${keyOf(item)}`, true).version(),
         threads.version(),
+        app.ctx.GetService("I18n").Locale().id,
     ].join(":");
     return view.Memo(`ghp-pr-files-${item.repo}-${item.number}`, version, () => build(app, view, item, entry, reviewsEntry, threads));
 }
@@ -115,8 +116,12 @@ function versionOf(app, item, file, viewed, drafts) {
         State.version(app),
         Data.reviews(app, item).version,
         Data.files(app, item).version,
+        // A draft edited elsewhere (the agent, another session) keeps its comment count; its
+        // version is what says the file card below must be built again.
+        Data.drafts(app, item).version,
         viewed.has(file.path) ? 1 : 0,
         drafts.filter((comment) => comment.path === file.path).length,
+        app.ctx.GetService("I18n").Locale().id,
     ].join(":");
 }
 
@@ -329,7 +334,8 @@ function body(app, item, file, fileThreads, fileDrafts, draft, threads) {
  * @param {ReturnType<typeof Folds.of>} folds
  */
 function commentBox(app, item, file, draft, folds) {
-    const id = `comment:${file.path}`;
+    // The same path in another pull request is another line comment, and another draft to type.
+    const id = `comment:${keyOf(item)}:${file.path}`;
     const open = folds.flag(id);
     if (!open) {
         return ui.row({ key: "pr-file-comment-open", w: "full", px: 8, pb: 6, justify: "start" }, [
@@ -358,15 +364,26 @@ function commentBox(app, item, file, draft, folds) {
     const side = Data.sideOf(file.patch, Number.isFinite(line) ? line : anchor.line);
     const close = () => folds.setFlag(id, false);
     const asReview = draft !== undefined;
+    /** The line and side as typed now, not as they were when this render made the button. */
+    const current = () => {
+        const typed = Number(lineEditor.Text());
+        const body = bodyEditor.Text().trim();
+        const ok = Number.isSafeInteger(typed) && typed > 0 && body !== "";
+        return { line: typed, side: Data.sideOf(file.patch, Number.isFinite(typed) ? typed : anchor.line), body, ok };
+    };
     const sendSingle = () => {
         if (!valid || busy !== undefined) {
             return;
         }
         task.spawn(async () => {
+            const now = current();
+            if (!now.ok) {
+                return;
+            }
             const done = await State.run(app, keyOf(item), "line-comment", async () => {
                 await app.rpc.call(
                     "lineComment",
-                    { repo: item.repo, number: item.number, sha: Data.headOf(item), path: file.path, line, side, body: bodyEditor.Text().trim() },
+                    { repo: item.repo, number: item.number, sha: Data.headOf(item), path: file.path, line: now.line, side: now.side, body: now.body },
                     { rank: 0 }
                 );
                 app.store.invalidate(["item", item.repo, item.number]);
@@ -383,7 +400,11 @@ function commentBox(app, item, file, draft, folds) {
             return;
         }
         task.spawn(async () => {
-            const done = await Draft.addComment(app, item, file.path, { line, side }, bodyEditor.Text().trim());
+            const now = current();
+            if (!now.ok) {
+                return;
+            }
+            const done = await Draft.addComment(app, item, file.path, { line: now.line, side: now.side }, now.body);
             if (done) {
                 bodyEditor.SetText("");
                 close();

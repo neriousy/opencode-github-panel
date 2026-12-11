@@ -22,8 +22,8 @@ function close(app, model, reason, comment) {
                 return false;
             }
             const match = /^#?(\d+)$/.exec(typed);
-            const original = match === null ? undefined : Number(match[1]);
-            if (original === undefined || original === item.number) {
+            const original = match === null ? 0 : Number(match[1]);
+            if (!Number.isSafeInteger(original) || original <= 0 || original === item.number) {
                 toast.Error(app.t("item.close.badDuplicate"));
                 return false;
             }

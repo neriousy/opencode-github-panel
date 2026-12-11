@@ -68,6 +68,7 @@
   "work.toast.added": "Added to the chat",
   "work.toast.attached": "Added {{label}} to the chat",
   "work.toast.noRepo": "Open a session in a Git repository first.",
+  "work.toast.otherRepo": "That issue belongs to another repository; open a session in that repository first.",
   "work.toast.noPr": "No pull request for {{branch}}",
   "work.toast.switched": "Switched to {{name}}",
   "work.toast.branchCreated": "Switched to new branch {{name}}",

@@ -3,6 +3,7 @@
 
 const ui = require("@opencode/ui");
 const State = require("./state.js");
+const { cap } = require("../../limit.js");
 
 /** @type {WeakMap<GhPanel.App, Map<string, FoldState>>} */
 const stores = new WeakMap();
@@ -25,6 +26,7 @@ function of(app, key, alwaysSmart) {
     if (state === undefined) {
         state = { version: 0, folded: {}, flags: {}, text: {} };
         store.set(key, state);
+        cap(store, 200);
     }
     const own = state;
     function touch() {

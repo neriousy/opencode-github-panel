@@ -267,7 +267,8 @@ function closeReady(state) {
 /** @param {DialogState} state */
 function duplicateNumber(state) {
     const match = /^#?(\d+)$/.exec(state.duplicate.Text().trim());
-    return match === null ? undefined : Number(match[1]);
+    const number = match === null ? 0 : Number(match[1]);
+    return Number.isSafeInteger(number) && number > 0 ? number : undefined;
 }
 
 /** @param {GhPanel.App} app @param {DialogState} state */

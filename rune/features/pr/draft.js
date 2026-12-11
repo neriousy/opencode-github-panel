@@ -6,10 +6,13 @@ const Chip = require("./chip.js");
 const Data = require("./data.js");
 const Folds = require("./folds.js");
 const State = require("./state.js");
+const { cap } = require("../../limit.js");
 
 const EVENTS = ["COMMENT", "APPROVE", "REQUEST_CHANGES"];
 /** Summary fields already watching their blur, so a remount does not stack connections. @type {WeakSet<Editor>} */
 const watching = new WeakSet();
+/** The summary each draft's field last agreed with, so an edit made elsewhere is not overwritten with stale text. @type {Map<string, string>} */
+const summaries = new Map();
 const BODY = Object.freeze({ size: 12, lineHeight: 18, color: "text-weak", noWrap: true, truncate: true });
 
 /** @param {GhPanel.Item} item @returns {string} */
@@ -180,6 +183,16 @@ function bar(app, item, files) {
     const id = `draft:${current.sessionID}:${current.createdAt}:summary`;
     const open = folds.flag(`${id}:open`);
     const editor = State.editor(app, id, current.summary);
+    const known = summaries.get(id);
+    if (known !== undefined && known !== current.summary && editor.Text() === known) {
+        // The draft's summary changed elsewhere (the agent, another session) and the field still
+        // holds the old text: follow it, instead of saving the old words over the new ones later.
+        editor.SetText(current.summary);
+    }
+    if (editor.Text() === current.summary) {
+        summaries.set(id, current.summary);
+        cap(summaries, 80);
+    }
     if (!watching.has(editor)) {
         watching.add(editor);
         editor.FocusChanged.Connect((focused) => {

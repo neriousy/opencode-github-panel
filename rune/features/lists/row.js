@@ -440,8 +440,8 @@ async function closeItem(app, context, state, item, reason) {
             return;
         }
         const match = /^#?(\d+)$/.exec(input.trim());
-        const number = match === null ? undefined : Number(match[1]);
-        if (number === undefined || number === item.number) {
+        const number = match === null ? 0 : Number(match[1]);
+        if (!Number.isSafeInteger(number) || number <= 0 || number === item.number) {
             if (input.trim() !== "") {
                 Toast.Error(app.t("lists.close.badDuplicate"));
             }

@@ -129,7 +129,7 @@ function bar(app, view, kind, repo, st, items, callbacks) {
                 if (pickedId === null || pickedId === undefined) {
                     return;
                 }
-                if (pickedId === "reopen") await reopen(app, what, numbers, st, callbacks.refresh);
+                if (pickedId === "reopen") await reopen(app, repo, what, numbers, st, callbacks.refresh);
                 else if (pickedId === "assign") await names(app, kind, "assign", repo, what, numbers, st, callbacks.refresh);
                 else if (pickedId === "ask") ask(app, kind, repo, what, picked);
                 else if (pickedId === "triage") triage(app, kind, repo, numbers);
@@ -274,16 +274,13 @@ function close(app, kind, repo, what, numbers, st, refresh) {
 
 /**
  * @param {GhPanel.App} app
+ * @param {string} repo the list's repository, which is not the routed one after a session switch
  * @param {string} what
  * @param {number[]} numbers
  * @param {ListState} st
  * @param {() => void} refresh
  */
-async function reopen(app, what, numbers, st, refresh) {
-    const repo = app.repo.slug();
-    if (repo === undefined) {
-        return;
-    }
+async function reopen(app, repo, what, numbers, st, refresh) {
     if (!(await confirm(app, app.t("lists.bulk.confirmReopen", { what }), numbers.length))) {
         return;
     }

@@ -51,7 +51,7 @@ function register(host) {
 
 function version() {
     const editors = `${titleEditor === null ? 0 : titleEditor.Version()}:${baseEditor === null ? 0 : baseEditor.Version()}:${bodyEditor === null ? 0 : bodyEditor.Version()}`;
-    return `${changed === null ? 0 : changed.Version()}:${editors}:${app === null ? 0 : app.prefs.version()}`;
+    return `${changed === null ? 0 : changed.Version()}:${editors}:${app === null ? 0 : app.prefs.version()}:${app === null ? 0 : app.ctx.GetService("I18n").Locale().id}`;
 }
 
 /** Opens the dialog for the routed session's current branch. @param {GhPanel.App} [host] */
@@ -76,6 +76,13 @@ async function open(host) {
         return;
     }
     if (overview === null || overview.branch === null) {
+        Toast.Error(t("work.toast.noRepo"));
+        return;
+    }
+    // The overview read can outlast a switch to a session on another server; this dialog would
+    // then create a pull request there from the old folder.
+    const routed = ctx.GetService("Sessions").Routed();
+    if (routed === null || routed === undefined || routed.serverId !== session.serverId) {
         Toast.Error(t("work.toast.noRepo"));
         return;
     }

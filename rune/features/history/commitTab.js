@@ -8,6 +8,7 @@ const files = require("./commitFiles.js");
 const message = require("./message.js");
 
 const LINES = 1500;
+const { cap } = require("../../limit.js");
 /** Changed lines past which a file starts collapsed when there are others to read. */
 const LARGE = 600;
 
@@ -186,6 +187,7 @@ function commitMessage(app, rest, opened, id) {
                 variant: "ghost-muted",
                 onPress: () => {
                     opened.set(id, !open);
+                    cap(opened, 40);
                     app.signals.changed.Fire();
                 },
             })
@@ -315,6 +317,7 @@ function foldMap(folds, id) {
     if (map === undefined) {
         map = new Map();
         folds.set(id, map);
+        cap(folds, 40);
     }
     return map;
 }
@@ -325,6 +328,7 @@ function limitMap(limits, id) {
     if (map === undefined) {
         map = new Map();
         limits.set(id, map);
+        cap(limits, 40);
     }
     return map;
 }

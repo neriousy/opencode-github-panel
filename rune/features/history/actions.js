@@ -8,7 +8,9 @@ const widgets = require("../../widgets.js");
  * @param {GhPanel.App} app
  */
 function refresh(app) {
-    app.store.invalidate(["history", "log"]);
+    // The log, its branch pull requests and the details of the selected commit.
+    app.store.invalidate(["history"]);
+    app.store.invalidate(["branches"]);
     app.repo.refresh();
 }
 

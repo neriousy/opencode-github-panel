@@ -20,6 +20,15 @@ function register(app) {
     Picker.register(app, state, actions);
     Cleanup.register(app, state, actions);
 
+    // Both dialogs work on one checkout; another session is another checkout, and its own
+    // create-pull-request command must not run from what is on screen here.
+    app.ctx.GetService("Sessions").RoutedChanged.Connect(() => {
+        const Dialog = app.ctx.GetService("Dialog");
+        if (Dialog.IsOpen("branches-picker") || Dialog.IsOpen("branches-cleanup")) {
+            Dialog.Close();
+        }
+    });
+
     app.rpc.on("changed", (data) => {
         if (data === null || typeof data !== "object" || typeof data.cwd !== "string") return;
         const overview = app.repo.overview();
@@ -27,6 +36,14 @@ function register(app) {
         if (data.cwd !== root && data.cwd !== app.repo.directory()) return;
         app.store.invalidate(["branches"]);
     });
+    // A pull request changed through the panel (merged, closed, made ready): the bar and the
+    // picker show its state and checks from the branch data.
+    const offItem = app.rpc.on("item", (data) => {
+        if (data !== null && typeof data === "object" && typeof data.repo === "string" && typeof data.number === "number") {
+            app.store.invalidate(["branches"]);
+        }
+    });
+    app.ctx.Disposing.Connect(() => offItem());
 
     app.ctx.AddCommand({
         id: "branches.create",

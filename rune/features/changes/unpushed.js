@@ -2,6 +2,7 @@
 // and a row that reveals the commit in History.
 
 const ui = require("@opencode/ui");
+const format = require("../../format.js");
 const widgets = require("../../widgets.js");
 const Commit = require("./commit.js");
 const { state } = require("./state.js");
@@ -163,6 +164,20 @@ async function undoCommit(app, message, commit) {
         confirmLabel: app.t("changes.undo"),
     });
     if (!okay) {
+        return;
+    }
+    const Toast = app.ctx.GetService("Toast");
+    // The row names a commit, but the server undoes whatever HEAD is now: a commit made since
+    // this row was drawn must not be the one taken back.
+    let current;
+    try {
+        current = await app.repo.overviewNow();
+    } catch (error) {
+        Toast.Error(app.t("toast.error"), format.message(error));
+        return;
+    }
+    if (current === null || current.head !== commit.hash) {
+        Toast.Error(app.t("changes.undoMoved"));
         return;
     }
     const cwd = app.repo.cwd();

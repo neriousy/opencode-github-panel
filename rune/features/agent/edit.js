@@ -53,6 +53,8 @@ function open(host, action) {
     removeEditor.SetText(payload.remove === undefined ? "" : payload.remove.join(", "));
     busy = false;
     app.ctx.GetService("Dialog").Open("agent-edit", { action });
+    // Reopening the same action must show the values it has now, not the previous dialog's.
+    app.signals.changed.Fire();
     if (action.kind === "label" || action.kind === "assign") {
         task.defer(() => addEditor.Focus());
     }
@@ -69,7 +71,7 @@ function render(view, props) {
     /** @type {GhPanel.AgentAction} */
     const action = props.data.action;
     const kind = action.kind;
-    return view.Memo("ghp-agent-edit", `${action.id}:${app.signals.changed.Version()}`, () => {
+    return view.Memo("ghp-agent-edit", `${action.id}:${app.signals.changed.Version()}:${app.ctx.GetService("I18n").Locale().id}`, () => {
         const children = [
             ui.dialogHeader({
                 key: "ghp-agent-edit-header",

@@ -360,9 +360,19 @@ function extras(app, view, item, shared) {
     const threads = entry.data === undefined || entry.data === null ? [] : [...entry.data.threads];
     threads.sort((a, b) => (a.comments[0] === undefined ? "" : a.comments[0].created).localeCompare(b.comments[0] === undefined ? "" : b.comments[0].created));
     for (const thread of threads) {
-        nodes.push(view.Memo(`ghp-thread-${thread.id}`, `${State.version(app)}:${entry.version}:${folds.version()}`, () => threadView(app, item, thread, folds)));
+        nodes.push(
+            view.Memo(
+                `ghp-thread-${thread.id}`,
+                `${State.version(app)}:${entry.version}:${folds.version()}:${app.ctx.GetService("I18n").Locale().id}`,
+                () => threadView(app, item, thread, folds)
+            )
+        );
     }
-    const draft = view.Memo(`ghp-draft-entry-${item.repo}-${item.number}`, `${State.version(app)}:${Data.drafts(app, item).version}`, () => Draft.entry(app, item));
+    const draft = view.Memo(
+        `ghp-draft-entry-${item.repo}-${item.number}`,
+        `${State.version(app)}:${Data.drafts(app, item).version}:${app.ctx.GetService("I18n").Locale().id}`,
+        () => Draft.entry(app, item)
+    );
     if (draft !== null) {
         nodes.push(draft);
     }

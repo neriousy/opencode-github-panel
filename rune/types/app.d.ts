@@ -114,6 +114,8 @@ declare namespace GhPanel {
         /** Writes an optimistic answer, as a write returns. */
         setData<T>(key: any, data: T): void;
         get<T>(key: any): QueryEntry<T> | undefined;
+        /** Forgets every answer, as a change of server does: paths alone do not identify a checkout. */
+        clear(): void;
         version(): number;
     }
 

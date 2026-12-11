@@ -134,6 +134,7 @@ function create(signals) {
             const id = keyOf(key);
             let entry = entries.get(id);
             if (entry === undefined) {
+                trim();
                 entry = {
                     key: Array.isArray(key) ? key.slice() : [key],
                     id,
@@ -160,6 +161,14 @@ function create(signals) {
         },
         get(key) {
             return entries.get(keyOf(key));
+        },
+        clear() {
+            if (entries.size === 0) {
+                return;
+            }
+            entries.clear();
+            version += 1;
+            signals.changed.Fire();
         },
         version() {
             return version;

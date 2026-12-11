@@ -31,7 +31,14 @@ function section(app, view, item) {
     }
     const runsEntry = Data.runs(app, item);
     const folds = Folds.of(app, `checks:${keyOf(item)}`);
-    const version = [State.version(app), runsEntry.version, app.prefs.get().foldItems === true ? 1 : 0, app.store.version(), folds.version()].join(":");
+    const version = [
+        State.version(app),
+        runsEntry.version,
+        app.prefs.get().foldItems === true ? 1 : 0,
+        app.store.version(),
+        folds.version(),
+        app.ctx.GetService("I18n").Locale().id,
+    ].join(":");
     return view.Memo(`ghp-pr-checks-${item.repo}-${item.number}`, version, () => build(app, view, item, folds));
 }
 
@@ -65,7 +72,12 @@ function build(app, view, item, folds) {
     }
     if (!pr.cross) {
         rows.push(
-            view.Memo(`ghp-pr-runs-${item.number}`, `${Data.runs(app, item).version}:${folds.version()}`, () => runsGroup(app, item, folds))
+            view.Memo(
+                `ghp-pr-runs-${item.number}`,
+                // Busy buttons and loaders inside the group follow the shared signal too.
+                `${State.version(app)}:${Data.runs(app, item).version}:${folds.version()}:${app.ctx.GetService("I18n").Locale().id}`,
+                () => runsGroup(app, item, folds)
+            )
         );
     }
     return ui.col({ key: "pr-checks", w: "full", grow: 1, minH: 0, gap: 2, px: 6, pb: 12, scrollY: true }, rows);

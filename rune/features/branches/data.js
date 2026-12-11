@@ -102,13 +102,25 @@ function createData(app, cwd) {
         return locals().map((branch) => branch.name);
     }
 
+    /** The repository's open pull requests, for the branches that have no local copy to ask about. */
+    function pullsEntry() {
+        if (!hasRemote()) return undefined;
+        const dir = root();
+        if (dir === "") return undefined;
+        return app.store.query(
+            ["branches", dir, "pulls"],
+            (rank) => app.rpc.call("pulls", { cwd: dir, fresh: rank === 2 }, { rank }),
+            { staleMs: PULLS_MS }
+        );
+    }
+
     function branchPullsEntry() {
         if (!hasRemote()) return undefined;
         const list = names();
         if (list.length === 0) return undefined;
         return app.store.query(
             ["branches", root(), "branchPulls", list.join("\n")],
-            (rank) => app.rpc.call("branchPulls", { cwd: root(), names: list, fresh: false }, { rank }),
+            (rank) => app.rpc.call("branchPulls", { cwd: root(), names: list, fresh: rank === 2 }, { rank }),
             { staleMs: PULLS_MS }
         );
     }
@@ -137,7 +149,9 @@ function createData(app, cwd) {
         };
         const entry = branchPullsEntry();
         add(entry === undefined ? undefined : entry.data);
-        add(app.repo.pulls());
+        // Open pull requests cover the remote-only branches no local branch names.
+        const open = pullsEntry();
+        add(open === undefined ? undefined : open.data);
         const base = overview()?.defaultBranch;
         return (name, tip) => {
             const matching = byHead.get(name);
@@ -186,7 +200,7 @@ function createData(app, cwd) {
         if (ref === undefined) return undefined;
         return app.store.query(
             ["branches", "item", ref.repo, ref.number],
-            (rank) => app.rpc.call("item", { repo: ref.repo, number: ref.number, fresh: false }, { rank }),
+            (rank) => app.rpc.call("item", { repo: ref.repo, number: ref.number, fresh: rank === 2 }, { rank }),
             { staleMs: staleMs === undefined ? ITEM_MS : staleMs }
         );
     }
@@ -195,6 +209,7 @@ function createData(app, cwd) {
         root,
         branches,
         branchesEntry,
+        pullsEntry,
         branchPullsEntry,
         names,
         prFor,

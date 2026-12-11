@@ -54,12 +54,26 @@ function create(ctx, rpc, store, signals) {
     const Server = ctx.GetService("Server");
     const initial = Sessions.Routed();
     let session = initial === undefined ? null : initial;
+    /** The server the cached queries belong to; paths alone do not tell two checkouts apart. */
+    let server = session === null ? undefined : session.serverId;
     let disposed = false;
     /** @type {GhPanel.ProjectRef | undefined} */
     let linked;
     let linkedFor = "";
 
     Sessions.RoutedChanged.Connect((next) => {
+        const nextServer = next === undefined || next === null ? undefined : next.serverId;
+        // A checkout at the same path on another machine is another repository; never show its
+        // overview, branches or pull requests under this session.
+        if (server !== undefined && nextServer !== undefined && nextServer !== server) {
+            store.clear();
+            // A dialog opened for the old server (a branch to delete, a pull request to create)
+            // must not be submitted against the new one.
+            ctx.GetService("Dialog").Close();
+        }
+        if (nextServer !== undefined) {
+            server = nextServer;
+        }
         session = next === undefined || next === null ? null : next;
         linked = undefined;
         linkedFor = "";
@@ -117,7 +131,7 @@ function create(ctx, rpc, store, signals) {
         const branch = current.branch;
         return store.query(
             ["repo", root, "branchPulls", `${current.remote.owner}/${current.remote.repo}`, branch],
-            (rank) => rpc.call("branchPulls", { cwd: root, names: [branch], fresh: false }, { rank }),
+            (rank) => rpc.call("branchPulls", { cwd: root, names: [branch], fresh: rank === 2 }, { rank }),
             { staleMs: PULLS_MS }
         );
     }
@@ -133,7 +147,9 @@ function create(ctx, rpc, store, signals) {
         if (all === undefined || current === null || current === undefined) {
             return undefined;
         }
-        return all.items.find((item) => item.state === "OPEN" && (current.branch === null || item.head === current.branch));
+        // The same rule as the branch strip and the header chip: the open pull request of this branch,
+        // never one from a fork, and none on the default branch.
+        return pullFor(all, current.branch, current.head, current.defaultBranch);
     }
 
     function refresh() {
@@ -175,12 +191,19 @@ function create(ctx, rpc, store, signals) {
         );
         // A location answer is the info itself; the wrapped endpoints put it under `data`.
         const body = res.ok && res.json !== null && typeof res.json === "object" ? res.json : undefined;
+        // A session switch while the location was read: this answer belongs to another checkout.
+        if (session !== current || dir !== directory()) {
+            return undefined;
+        }
         const info = body === undefined ? undefined : body.data === undefined ? body : body.data;
         if (info === undefined || info === null || typeof info !== "object" || info.project === undefined || info.project === null) {
             return undefined;
         }
-        const root = typeof info.project.directory === "string" ? info.project.directory : info.project.canonical;
-        if (typeof root !== "string" || root === "" || samePath(root, dir)) {
+        // `directory` is this checkout's root and `canonical` the main checkout it is a worktree
+        // of; only a linked worktree differs from the main checkout.
+        const checkout = info.project.directory;
+        const root = typeof info.project.canonical === "string" ? info.project.canonical : checkout;
+        if (typeof checkout !== "string" || typeof root !== "string" || root === "" || samePath(checkout, root)) {
             return undefined;
         }
         const found = { id: String(info.project.id), root };
@@ -215,8 +238,12 @@ function create(ctx, rpc, store, signals) {
         if (dir === "") {
             return null;
         }
+        const server = rpc.server();
         const data = await rpc.call("overview", { cwd: dir }, { rank: 1 });
-        store.setData(["repo", dir, "overview"], data);
+        // Do not cache another server's answer under this path after the session switched.
+        if (rpc.server() === server) {
+            store.setData(["repo", dir, "overview"], data);
+        }
         return data;
     }
 
@@ -237,6 +264,27 @@ function create(ctx, rpc, store, signals) {
         }
         refresh();
     });
+
+    // An issue or pull request changed through the panel: the branch strip and the session
+    // header chip show its pull request and checks from the repository's pull list.
+    const offItem = rpc.on("item", (data, event) => {
+        if (data === null || typeof data !== "object" || typeof data.repo !== "string") {
+            return;
+        }
+        const current = overview();
+        if (current === null || current === undefined || current.remote === null) {
+            return;
+        }
+        if (`${current.remote.owner}/${current.remote.repo}`.toLowerCase() !== data.repo.toLowerCase()) {
+            return;
+        }
+        const server = rpc.server();
+        if (event !== undefined && server !== undefined && event.serverId !== server) {
+            return;
+        }
+        invalidatePulls();
+    });
+    ctx.Disposing.Connect(() => offItem());
 
     // Waits a second at a time, so opening or hiding the region changes the pace within a second.
     task.spawn(async () => {

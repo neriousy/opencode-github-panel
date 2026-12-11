@@ -254,7 +254,8 @@ function branchChip(app, model, cwd, branch) {
                     radius: 4,
                     hover: "surface-hover",
                     onPress: () => {
-                        app.ctx.GetService("Layout").OpenDraft({ directory: branch.worktree });
+                        // The session already open in that worktree, or an idle one there.
+                        task.spawn(() => require("../work/session.js").openDirectory(app, branch.worktree, branch.name));
                     },
                 },
                 [ui.text(app.t("item.linked.worktree"), { size: 11, lineHeight: 16, color: "text-interactive" })]
@@ -292,7 +293,12 @@ function linkedPull(app, ref) {
     const item = entry.data;
     const draft = item !== undefined && item !== null && item.draft && item.state === "OPEN";
     const state = item === undefined || item === null ? "OPEN" : item.state;
-    const checks = item === undefined || item === null || item.pr === null || item.state !== "OPEN" ? undefined : checksState(item.pr.checks.filter((check) => check.state !== "skipped"));
+    const openChecks =
+        item === undefined || item === null || item.pr === null || item.state !== "OPEN"
+            ? []
+            : item.pr.checks.filter((check) => check.state !== "skipped");
+    // No dot without a check to report, as the Electron panel draws it: an empty list is not a pass.
+    const checks = openChecks.length === 0 ? undefined : checksState(openChecks);
     const label = app.t(draft ? "state.draft" : `state.${state.toLowerCase()}`);
     const trigger = ui.row(
         {

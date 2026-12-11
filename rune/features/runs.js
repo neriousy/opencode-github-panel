@@ -5,6 +5,7 @@
 
 const ui = require("@opencode/ui");
 const widgets = require("../widgets.js");
+const { cap } = require("../limit.js");
 const rows = require("./runs/rows.js");
 const log = require("./runs/log.js");
 const actions = require("./runs/actions.js");
@@ -29,7 +30,6 @@ const finalLogs = new Set();
 const watching = new Map();
 /** Runs pages a window is showing. @type {Map<string, ListWatch>} */
 const pages = new Map();
-let disposed = false;
 
 /**
  * @typedef {Object} RunWatch
@@ -56,6 +56,8 @@ let disposed = false;
 /** @param {GhPanel.App} app */
 function register(app) {
     app.nav.pages.runs = (view, props) => runsPage(app, view, props);
+    const Layout = app.ctx.GetService("Layout");
+    let disposed = false;
     app.nav.itemTabs.run = (view, props, target) => runView(app, view, props, target);
     app.nav.labels.run = (view, props, target) => runLabel(app, props, target);
     app.nav.focusers.run = (instance, target, want) => applyFocus(app, target, want);
@@ -66,8 +68,9 @@ function register(app) {
         }
         app.store.invalidate(["gh", data.repo, "runs"]);
         app.store.invalidate(["gh", data.repo, "run", data.id]);
-        // A re-run or cancel changes the status checks of the pull requests that show this run.
+        // A re-run or cancel changes the status checks and the runs a pull request tab shows.
         app.store.invalidate(["gh", data.repo, "checks"]);
+        app.store.invalidate(["prRuns", data.repo]);
     });
     app.rpc.on("changed", (data, event) => {
         if (!fromThisServer(app, event) || data === null || typeof data !== "object" || data.remote !== true) {
@@ -86,6 +89,11 @@ function register(app) {
             await task.wait(1);
             if (disposed) {
                 return;
+            }
+            // Nothing polls while the panel is closed; its views read again when it opens.
+            const sessionID = app.repo.sessionId();
+            if (sessionID === undefined || !Layout.RegionOpen(sessionID)) {
+                continue;
             }
             poll(app);
         }
@@ -108,6 +116,7 @@ function runsPage(app, view, props) {
         return widgets.empty(app.t("runs.noRepo"));
     }
     known.add(repo);
+    cap(known, 200);
     const branch = app.repo.branch() ?? null;
     const scope = branch === null ? "all" : scopes.get(repo) === "all" ? "all" : "branch";
     const target = scope === "branch" ? branch : null;
@@ -180,6 +189,7 @@ function scopeButton(app, repo, id, text, selected, disabled) {
             hover: selected || disabled ? undefined : "surface-hover",
             onPress: () => {
                 scopes.set(repo, id);
+                cap(scopes, 100);
                 app.signals.changed.Fire();
             },
         },
@@ -229,6 +239,7 @@ function runView(app, view, props, target) {
         chooseJob(repo, id, wanted.job);
     }
     known.add(repo);
+    cap(known, 200);
     /** @type {GhPanel.QueryEntry<GhPanel.RunDetails>} */
     const entry = app.store.query(["gh", repo, "run", id], (rank) => app.rpc.call("run", { repo, id }, { rank }), { staleMs: 10_000 });
     const details = entry.data;
@@ -473,6 +484,8 @@ function pickJob(app, runKey, job, current) {
         chosen.set(runKey, job.id);
         folds.set(key, false);
     }
+    cap(chosen, 100);
+    cap(folds, 500);
     app.signals.changed.Fire();
 }
 
@@ -562,6 +575,7 @@ function runLabel(app, props, target) {
         return null;
     }
     known.add(target.repo);
+    cap(known, 200);
     /** @type {GhPanel.QueryEntry<GhPanel.RunDetails>} */
     const entry = app.store.query(["gh", target.repo, "run", target.id], (rank) => app.rpc.call("run", { repo: target.repo, id: target.id }, { rank }), {
         staleMs: 10_000,
@@ -585,6 +599,8 @@ function chooseJob(repo, id, job) {
     const runKey = `${repo}#${id}`;
     chosen.set(runKey, job);
     folds.set(`${runKey}:job:${job}`, false);
+    cap(chosen, 100);
+    cap(folds, 500);
 }
 
 /**
@@ -634,6 +650,7 @@ function watchRun(props, repo, id, details, job) {
             logPolledAt: 0,
         };
         watching.set(key, watch);
+        cap(watching, 100);
     }
     watch.active = props.active;
     watch.seen = Date.now();
@@ -654,6 +671,7 @@ function watchList(props, repo, branch) {
     if (watch === undefined) {
         watch = { active: false, seen: 0, repo, branch, polledAt: 0 };
         pages.set(key, watch);
+        cap(pages, 100);
     }
     watch.active = props.active;
     watch.seen = Date.now();

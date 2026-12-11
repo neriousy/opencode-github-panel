@@ -89,7 +89,7 @@ function runs(app, item) {
     const head = item.pr === null || item.pr === undefined ? "" : item.pr.head;
     return app.store.query(
         ["prRuns", item.repo, head],
-        (rank) => app.rpc.call("runs", { repo: item.repo, branch: head, fresh: false }, { rank }),
+        (rank) => app.rpc.call("runs", { repo: item.repo, branch: head, fresh: rank === 2 }, { rank }),
         { staleMs: RUNS_MS, enabled: item.kind === "pr" && item.pr !== null && !item.pr.cross && head !== "" }
     );
 }
@@ -101,7 +101,9 @@ const viewedValues = new WeakMap();
 function viewedValue(app) {
     let value = viewedValues.get(app);
     if (value === undefined) {
-        value = app.ctx.GetService("Store").Value("prViewed", {});
+        // Viewed files last as long as the window does, as the Electron panel kept them; they are
+        // not a preference to persist across restarts.
+        value = app.ctx.GetService("Store").Memory("prViewed", {});
         value.Changed.Connect(() => State.bump(app));
         viewedValues.set(app, value);
     }

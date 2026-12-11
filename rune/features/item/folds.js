@@ -2,6 +2,7 @@
 // it outlives refetches and section switches. `smart` is the foldItems preference.
 
 const ui = require("@opencode/ui");
+const { cap } = require("../../limit.js");
 
 /** @param {GhPanel.App} app */
 function create(app) {
@@ -14,6 +15,7 @@ function create(app) {
         if (state === undefined) {
             state = { version: 0, folded: {}, flags: {}, text: {} };
             states.set(key, state);
+            cap(states, 100);
         }
         return state;
     }

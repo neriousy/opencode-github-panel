@@ -130,7 +130,7 @@ function fileList(app, view, rows) {
         w: "full",
         count: rows.length,
         estimatedRowHeight: 26,
-        version: `${identity}:${state.expanded === undefined ? "" : state.expanded}:${state.busy === undefined ? "" : state.busy}:${app.store.version()}`,
+        version: `${identity}:${state.expanded === undefined ? "" : state.expanded}:${state.busy === undefined ? "" : state.busy}:${app.store.version()}:${app.ctx.GetService("I18n").Locale().id}`,
         scrollY: false,
         rowKey: (index) => {
             const row = rows[index];

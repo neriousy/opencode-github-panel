@@ -13,7 +13,7 @@ const CLEAN_TEXT = Object.freeze({ size: 13, lineHeight: 18, color: "text-weak",
  * @param {Editor} message
  */
 function commitBox(app, view, message) {
-    return view.Memo("ghp-changes-commit", `${message.Version()}:${app.signals.changed.Version()}`, () => {
+    return view.Memo("ghp-changes-commit", `${message.Version()}:${app.signals.changed.Version()}:${app.ctx.GetService("I18n").Locale().id}`, () => {
         const overview = app.repo.overview();
         if (overview === null || overview === undefined || overview.files.length === 0) {
             return null;

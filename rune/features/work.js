@@ -120,6 +120,10 @@ async function openPullRequest(app) {
         app.repo.overviewNow().catch(() => null),
         app.rpc.call("pulls", { cwd, fresh: false }, { rank: 1 }).catch(() => undefined),
     ]);
+    const routed = ctx.GetService("Sessions").Routed();
+    if (routed === null || routed === undefined || routed.serverId !== sessionOf.serverId) {
+        return;
+    }
     const pr = app.repo.pullFor(pulls, overview === null ? null : overview.branch, overview === null ? null : overview.head, overview === null ? null : overview.defaultBranch);
     if (pr !== undefined) {
         ctx.GetService("System").OpenExternal(pr.url);

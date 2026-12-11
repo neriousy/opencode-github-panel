@@ -120,7 +120,7 @@ function view(app, view, props, kind) {
     const base = query.baseOf(app, kind, state.repo);
     syncQuery(app, context, state, kind, query.composeQuery(base.query, state.search, stored));
     const meta = metaOf(app, state);
-    const version = `${context.signal.Version()}:${app.signals.changed.Version()}:${app.signals.nav.Version()}:${app.ctx.GetService("I18n").Locale().id}:${kind}`;
+    const version = `${context.signal.Version()}:${app.signals.changed.Version()}:${app.signals.nav.Version()}:${app.ctx.GetService("I18n").Locale().id}:${kind}:${state.repo ?? ""}:${props.active}`;
     return view.Memo(`ghp-lists-${kind}`, version, () => build(app, view, props, kind, context, state, base, sort, meta));
 }
 
@@ -209,7 +209,9 @@ function listNode(app, view, props, kind, context, state, items, checks, compact
                 h: "full",
                 count: items.length,
                 estimatedRowHeight: compact ? query.ROW.compact : query.ROW.comfortable,
-                version: `${context.signal.Version()}:${state.pages.length}:${compact}:${state.since ?? 0}`,
+                // Checks, agent marks and other cached reads come through the store; a row that
+                // shows one has to be built again when it changes.
+                version: `${context.signal.Version()}:${state.pages.length}:${compact}:${state.since ?? 0}:${app.store.version()}`,
                 rowKey: (index) => String(items[index].number),
                 scrollToIndex: state.scrollTo,
                 onVisibleRows: (event) => {
@@ -383,6 +385,10 @@ function fetchFirst(app, context, state, kind, generation, keep) {
             if (!keep || state.pages.length === 0) {
                 state.error = format.message(error);
                 state.loaded = true;
+            } else {
+                // Keep the rows already read, and wait a full refresh period before asking again:
+                // a server that is down must not be retried on every redraw.
+                state.fetchedAt = Date.now();
             }
         } finally {
             if (generation === state.generation) {

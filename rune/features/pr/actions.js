@@ -143,6 +143,7 @@ function setDraft(app, item) {
         const done = await State.run(app, keyOf(item), "draft", async () => {
             await app.rpc.call("setDraft", { repo: item.repo, number: item.number, draft: !item.draft }, { rank: 0 });
             app.store.invalidate(["item", item.repo, item.number]);
+            app.store.invalidate(["branches"]);
             return true;
         });
         if (done === true) {
@@ -229,6 +230,8 @@ function preReview(app, item) {
     }
     reading.add(key);
     State.bump(app);
+    // The session it starts belongs to the repository this tab was opened in.
+    const directory = app.repo.directory();
     task.spawn(async () => {
         const Toast = app.ctx.GetService("Toast");
         const toast = Toast.Show({ variant: "loading", title: app.t("pr.reading", { ref: key }), persistent: true });
@@ -245,7 +248,7 @@ function preReview(app, item) {
             await Work.startSession(app, {
                 title: app.t("pr.sessionTitle", { number: item.number, title: item.title }),
                 prompt: withContext(prompt, context),
-                directory: app.repo.directory(),
+                directory,
             });
         } catch (error) {
             Toast.Error(app.t("toast.error"), format.message(error));
