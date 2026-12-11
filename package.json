@@ -40,6 +40,10 @@
     "dev": "vite build --watch",
     "typecheck": "tsgo --noEmit",
     "test": "bun test",
+    "rune:check": "bun run rune:locales && bun run rune:typecheck && bun run rune:requires",
+    "rune:locales": "bun scripts/rune-locales.ts",
+    "rune:typecheck": "bunx --package typescript tsc -p rune/tsconfig.json",
+    "rune:requires": "bun scripts/rune-requires.ts",
     "prepublishOnly": "bun run typecheck && bun test && bun run build"
   },
   "devDependencies": {

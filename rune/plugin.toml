@@ -1,0 +1,11 @@
+# Rune (OpenCode desktop) half of the panel. The server part in ../src is shared with the Electron GUI.
+id = "github-panel"
+name = "Git & GitHub"
+version = "0.1.0"
+contract = "1.19"
+description = "A session's Git and GitHub: changes, history, pull requests and issues in a side panel"
+entry = "init.js"
+
+# One object store, as the Electron definition keeps every preference in one "prefs" record.
+[[stores]]
+name = "prefs"
