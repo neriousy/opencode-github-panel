@@ -1,23 +1,121 @@
-// Start working on an issue, create pull request, new issue, agent sessions (pre-review, work on it, CI job), triage dialog.
+// Start working on an issue, creating a pull request or an issue, and triage with the agent: the
+// dialogs and the palette commands of the GitHub workflows (src/actions.tsx createPr/createIssue/
+// startIssue, src/triage.tsx openTriage). Agent sessions themselves live in ./work/session.js.
 
-const ui = require("@opencode/ui");
+const issueDialog = require("./work/issue.js");
+const git = require("./work/git.js");
+const prDialog = require("./work/pr.js");
+const session = require("./work/session.js");
+const startDialog = require("./work/start.js");
+const triageDialog = require("./work/triage.js");
 
 /** @param {GhPanel.App} app */
-function register(app) {}
+function register(app) {
+    const { ctx, t } = app;
+    prDialog.register(app);
+    issueDialog.register(app);
+    startDialog.register(app);
+    triageDialog.register(app);
 
-/** Opens the Start working dialog for an issue. @param {GhPanel.App} app @param {GhPanel.Item | { repo: string, number: number, title: string }} issue */
-async function startWork(app, issue) {}
+    ctx.AddCommand({
+        id: "work.create-pr",
+        title: t("work.command.createPr"),
+        group: t("command.group"),
+        keywords: "github pull request pr create",
+        requiresSession: true,
+        async run() {
+            await prDialog.open();
+        },
+    });
+
+    ctx.AddCommand({
+        id: "work.open-pr",
+        title: t("work.command.openPr"),
+        group: t("command.group"),
+        keywords: "github pull request pr open browser current branch",
+        requiresSession: true,
+        async run() {
+            await openPullRequest(app);
+        },
+    });
+
+    ctx.AddCommand({
+        id: "work.new-issue",
+        title: t("work.command.newIssue"),
+        group: t("command.group"),
+        keywords: "github issue create new",
+        requiresSession: true,
+        async run() {
+            issueDialog.open();
+        },
+    });
+}
+
+/**
+ * Opens the Start working dialog for an issue.
+ * @param {GhPanel.App} app @param {GhPanel.Item | { repo?: string, number: number, title: string }} issue
+ */
+async function startWork(app, issue) {
+    return startDialog.open(app, issue);
+}
 
 /** Opens the Create pull request dialog for the current branch. @param {GhPanel.App} app */
-async function createPullRequest(app) {}
+async function createPullRequest(app) {
+    return prDialog.open(app);
+}
 
-/** Starts a new agent session in the routed session's folder with a first prompt, opened in a background tab. @param {GhPanel.App} app @param {{ title: string, prompt: string, directory?: string }} spec */
-async function startSession(app, spec) {}
+/**
+ * Starts a new agent session in the routed session's folder with a first prompt, opened in a
+ * background tab.
+ * @param {GhPanel.App} app @param {{ title: string, prompt: string, directory?: string }} spec
+ */
+async function startSession(app, spec) {
+    return session.startSession(app, spec);
+}
 
 /** Quotes text into the composer of the routed session. @param {GhPanel.App} app @param {string} text */
-function addToChat(app, text) {}
+function addToChat(app, text) {
+    session.addToChat(app, text);
+}
 
-/** Opens the triage dialog. @param {GhPanel.App} app @param {{ kind: "pr" | "issue", repo: string, query: string | null, numbers: number[], total: number }} input */
-async function openTriage(app, input) {}
+/**
+ * Opens the triage dialog for a search or for picked items.
+ * @param {GhPanel.App} app @param {{ kind: "pr" | "issue", repo: string, query: string | null, numbers: number[], total: number }} input
+ */
+async function openTriage(app, input) {
+    triageDialog.open(app, input);
+}
+
+/**
+ * Opens the pull request whose head is the current branch, or offers to create one.
+ * @param {GhPanel.App} app
+ */
+async function openPullRequest(app) {
+    const { ctx, t } = app;
+    const Toast = ctx.GetService("Toast");
+    const sessionOf = ctx.GetService("Sessions").Routed();
+    if (!sessionOf) {
+        Toast.Error(t("work.toast.noRepo"));
+        return;
+    }
+    const cwd = sessionOf.directory;
+    const [overview, pulls] = await Promise.all([
+        app.repo.overviewNow().catch(() => null),
+        app.rpc.call("pulls", { cwd, fresh: false }, { rank: 1 }).catch(() => undefined),
+    ]);
+    const pr = git.pullFor(pulls, overview === null ? null : overview.branch, overview === null ? null : overview.head, overview === null ? null : overview.defaultBranch);
+    if (pr !== undefined) {
+        ctx.GetService("System").OpenExternal(pr.url);
+        return;
+    }
+    if (overview === null || overview.branch === null) {
+        Toast.Error(t("work.toast.noRepo"));
+        return;
+    }
+    Toast.Show({
+        title: t("work.toast.noPr", { branch: overview.branch }),
+        actions: [{ label: t("work.action.createPr"), run: () => task.spawn(() => prDialog.open()) }],
+    });
+}
 
 module.exports = { register, startWork, createPullRequest, startSession, addToChat, openTriage };

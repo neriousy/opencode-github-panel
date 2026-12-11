@@ -4,5 +4,6 @@
   "state.merged": "Merged",
   "state.draft": "Draft",
   "state.notPlanned": "Not planned",
+  "state.duplicate": "Duplicate",
   "action.retry": "Retry"
 }

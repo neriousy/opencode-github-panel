@@ -43,7 +43,9 @@ function stateChip(app, item) {
         ? "state.draft"
         : item.state === "CLOSED" && item.reason === "not_planned"
           ? "state.notPlanned"
-          : `state.${item.state.toLowerCase()}`;
+          : item.state === "CLOSED" && item.reason === "duplicate"
+            ? "state.duplicate"
+            : `state.${item.state.toLowerCase()}`;
     const look = stateLook(item);
     return ui.row({ gap: 4, align: "center", px: 6, py: 2, radius: 999, fill: "surface-2" }, [
         ui.icon(look.icon, { size: 14, color: look.color }),
@@ -88,12 +90,12 @@ function ago(app, when) {
 function runLook(status, conclusion) {
     /** @type {(icon: string, color: Color) => { icon: string, color: Color }} */
     const look = (icon, color) => ({ icon, color });
-    if (status !== "completed" && status !== "COMPLETED") return look("status-running", "status-warning");
+    if (status !== "completed" && status !== "COMPLETED") return look("item-run", "status-warning");
     const c = String(conclusion).toLowerCase();
     if (c === "success") return look("circle-check", "status-success");
     if (c === "failure" || c === "timed_out" || c === "startup_failure" || c === "action_required") return look("circle-x", "status-danger");
     if (c === "cancelled") return look("circle-ban-sign", "icon-weak");
-    return look("circle-dashed", "icon-weak");
+    return look("item-run", "icon-weak");
 }
 
 /** @param {string} status @param {string} conclusion @param {number} [size] */
