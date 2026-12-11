@@ -531,10 +531,20 @@ export function createBackend(deps: BackendDeps): { backend: Backend; kit: Backe
         if (scope === "current") return ["HEAD"]
         if (scope === "all") return ["--branches", "--remotes", "--tags", "HEAD"]
         // Local branches and their upstreams: the user's own work, without every remote branch of a busy repository.
-        const upstreams = (await probe(cwd, ["for-each-ref", "--format=%(upstream)", "refs/heads"], caller.signal))
-          .split("\n")
-          .filter((ref, index, all) => ref.startsWith("refs/remotes/") && all.indexOf(ref) === index)
-        return ["--branches", "--tags", "HEAD", ...upstreams]
+        // A branch whose remote was deleted still names the pruned ref; passing it would make git refuse the whole log.
+        const [upstreams, present] = await Promise.all([
+          probe(cwd, ["for-each-ref", "--format=%(upstream)", "refs/heads"], caller.signal),
+          probe(cwd, ["for-each-ref", "--format=%(refname)", "refs/remotes"], caller.signal),
+        ])
+        const existing = new Set(present.split("\n").filter(Boolean))
+        return [
+          "--branches",
+          "--tags",
+          "HEAD",
+          ...upstreams
+            .split("\n")
+            .filter((ref, index, all) => ref.startsWith("refs/remotes/") && existing.has(ref) && all.indexOf(ref) === index),
+        ]
       }
       // `--` keeps a file named like a ref, such as HEAD, from making the arguments ambiguous.
       return parseLog(await git(cwd, [...args, ...(await refs()), "--"], caller.signal).catch(() => ""))

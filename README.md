@@ -1,6 +1,6 @@
 # opencode-github-panel
 
-A Git and GitHub side panel for OpenCode Desktop, in the spirit of GitLens.
+A Git and GitHub side panel for OpenCode Desktop and OpenCode (Rune), in the spirit of GitLens.
 
 The panel has a top bar for the repository (name, the four tabs, an inbox bell with the unread count, and a menu with
 fetch, workflow runs and open on GitHub). Branch details appear only on the two local tabs.
@@ -148,6 +148,20 @@ Add the plugin to `~/.config/opencode/opencode.jsonc` (on Windows `%USERPROFILE%
 Restart OpenCode, then open the panel from the side panel's **+** menu (**Git & GitHub**), ⌘⇧G, `/git`, or the branch
 chip in the session header.
 
+### OpenCode (Rune)
+
+OpenCode (Rune), the native desktop app, loads its plugins from folders rather than npm. The [`rune/`](rune) folder is
+the panel for it, with every feature of the Electron panel; it uses the same server part, so add the plugin to the
+server's `opencode.jsonc` as above, then link the folder into Rune's plugins:
+
+```bash
+git clone https://github.com/neriousy/opencode-github-panel
+mkdir -p "$HOME/Library/Application Support/rune-opencode/plugins"
+ln -s "$PWD/opencode-github-panel/rune" "$HOME/Library/Application Support/rune-opencode/plugins/github-panel"
+```
+
+Restart Rune and allow *Enable plugin "Git & GitHub"?*. Open it with ⌘⇧G, `/git` or the branch chip in the session
+header. See [`rune/README.md`](rune/README.md) for running it from source and how it differs from the Electron panel.
 ### From source
 
 ```bash
