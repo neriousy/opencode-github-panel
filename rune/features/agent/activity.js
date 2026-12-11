@@ -276,7 +276,7 @@ function toolbar(app, view, entry, sessionID, takeBack) {
         children.push(
             ui.iconButton({
                 key: "ghp-activity-take-back",
-                icon: "agent-undo",
+                icon: "github-panel:agent-undo",
                 label: app.t("activity.takeBack"),
                 size: "small",
                 variant: "ghost",
@@ -727,7 +727,7 @@ function buttons(app, view, sessionID, action, decideIds) {
             ui.button({
                 key: `${action.id}-undo`,
                 text: app.t("activity.undo"),
-                icon: "agent-undo",
+                icon: "github-panel:agent-undo",
                 size: "small",
                 variant: "ghost",
                 onPress: view.Handler(() => {

@@ -67,7 +67,7 @@ function register(app) {
         label(view, props) {
             const instance = props.instance;
             if (instance === undefined || instance === PANEL) {
-                return null;
+                return mainLabel(app, props);
             }
             const target = nav.parseTab(instance);
             if (target === undefined) {
@@ -392,6 +392,19 @@ function defaultLabel(app, props, target) {
     return ui.row({ gap: 6, align: "center", minW: 0 }, [
         ui.icon(iconFor(target, app.nav.hint(instance)), { size: 14, color }),
         ui.text(titleFor(app, target), { size: 13, lineHeight: 16, tracking: -0.04, tabular: true, noWrap: true, truncate: true, color, maxW: 160 }),
+    ]);
+}
+
+/**
+ * The main tab's label: returning null would leave the strip's tab empty.
+ * @param {GhPanel.App} app
+ * @param {PanelTabLabelProps} props
+ */
+function mainLabel(app, props) {
+    const color = props.active ? "text-chrome" : "text-muted";
+    return ui.row({ gap: 6, align: "center", minW: 0 }, [
+        ui.icon("github", { size: 14, color }),
+        ui.text(app.t("panel.title"), { size: 13, lineHeight: 16, tracking: -0.04, noWrap: true, truncate: true, color, maxW: 160 }),
     ]);
 }
 

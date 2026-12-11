@@ -32,6 +32,7 @@
     "src",
     "!src/**/*.test.ts",
     "dist",
+    "rune",
     "README.md",
     "LICENSE"
   ],

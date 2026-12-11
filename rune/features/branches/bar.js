@@ -54,7 +54,7 @@ function bar(app, view, state, actions, data, overview) {
                 text: t("branches.action.publish"),
                 size: "small",
                 variant: "ghost",
-                icon: "branches-push",
+                icon: "github-panel:branches-push",
                 loading: state.busy === "push",
                 disabled: state.busy !== undefined,
                 onPress: () => state.run("push", () => actions.push(cwd, false, overview.branch)),
@@ -67,7 +67,7 @@ function bar(app, view, state, actions, data, overview) {
             )
         );
         row.push(
-            countButton(app, state, "ghp-branch-push", "branches-push", t("branches.action.push"), overview.ahead, overview.upstream !== null, "push", () =>
+            countButton(app, state, "ghp-branch-push", "github-panel:branches-push", t("branches.action.push"), overview.ahead, overview.upstream !== null, "push", () =>
                 state.run("push", () => actions.push(cwd, false, overview.branch))
             )
         );
@@ -113,7 +113,7 @@ function branchButton(app, state, overview) {
             onPress: () => Picker.open(app, state, overview.root),
         },
         [
-            ui.icon("branches-branch", { size: 14, color: "icon-weak" }),
+            ui.icon("github-panel:branches-branch", { size: 14, color: "icon-weak" }),
             ui.text(name, { size: 13, weight: "medium", lineHeight: 18, noWrap: true, truncate: true, shrink: true, minW: 0 }),
             ui.icon("chevron-down", { size: 12, color: "icon-weaker" }),
         ]
@@ -208,20 +208,20 @@ function moreButton(app, view, state, actions, overview) {
                 {
                     id: "force",
                     title: t("branches.action.forcePush"),
-                    icon: "branches-push",
+                    icon: "github-panel:branches-push",
                     enabled: overview.branch !== null && state.busy === undefined,
                 },
                 { kind: "separator" },
                 {
                     id: "stash",
                     title: t("branches.action.stash"),
-                    icon: "branches-stash",
+                    icon: "github-panel:branches-stash",
                     enabled: overview.files.length > 0 && state.busy === undefined,
                 },
                 {
                     id: "pop",
                     title: t("branches.action.stashPop", { count: overview.stashes }),
-                    icon: "branches-pop",
+                    icon: "github-panel:branches-pop",
                     enabled: overview.stashes > 0 && state.busy === undefined,
                 },
             ];
@@ -562,7 +562,7 @@ function nextAction(app, state, actions, data, overview, pr, ref, item, checkSta
             return {
                 id: "finish",
                 label: app.t("branches.strip.finishWorktree"),
-                icon: "branches-branch",
+                icon: "github-panel:branches-branch",
                 run: () => actions.finishWorktree(cwd, overview, pr),
             };
         }
@@ -570,7 +570,7 @@ function nextAction(app, state, actions, data, overview, pr, ref, item, checkSta
         return {
             id: "finish",
             label: app.t("branches.strip.finish", { base: overview.defaultBranch }),
-            icon: "branches-branch",
+            icon: "github-panel:branches-branch",
             run: () => actions.finishBranch(cwd, overview, pr),
         };
     }
@@ -578,7 +578,7 @@ function nextAction(app, state, actions, data, overview, pr, ref, item, checkSta
         return {
             id: "push",
             label: app.t("branches.action.push"),
-            icon: "branches-push",
+            icon: "github-panel:branches-push",
             run: () => actions.push(cwd, false, overview.branch),
         };
     }
@@ -587,7 +587,7 @@ function nextAction(app, state, actions, data, overview, pr, ref, item, checkSta
         return {
             id: "ready",
             label: app.t("branches.action.ready"),
-            icon: "branches-ready",
+            icon: "github-panel:branches-ready",
             run: () => ref === undefined ? undefined : actions.markReady(ref),
         };
     }
@@ -603,7 +603,7 @@ function nextAction(app, state, actions, data, overview, pr, ref, item, checkSta
         return {
             id: "merge",
             label: app.t("branches.action.mergePr"),
-            icon: "branches-merge",
+            icon: "github-panel:branches-merge",
             run: () => actions.mergePullRequest(cwd, pr),
         };
     }

@@ -296,7 +296,7 @@ function pickerRow(app, view, state, actions, data, branch, index) {
     const { t } = app;
     const pr = data.prOf(branch);
     const busy = state.busy !== undefined;
-    const children = [ui.icon(branch.current ? "check" : "branches-branch", { size: 14, color: branch.current ? "status-success" : "icon-weak" })];
+    const children = [ui.icon(branch.current ? "check" : "github-panel:branches-branch", { size: 14, color: branch.current ? "status-success" : "icon-weak" })];
     children.push(
         ui.text(branch.name, ROW, {
             key: "name",
@@ -425,7 +425,7 @@ function prBadge(app, pr, repo) {
                     app.ctx.GetService("System").OpenExternal(pr.url);
                     return;
                 }
-                if (repo !== "") app.nav.openItem({ repo, number: pr.number, kind: "pr" });
+                if (target !== "") app.nav.openItem({ repo: target, number: pr.number, kind: "pr" });
             },
         },
         [
@@ -468,7 +468,7 @@ async function openRowMenu(app, state, data, branch, anchorKey) {
     });
     items.push({ id: "rebase", title: t("branches.action.rebaseOnto"), icon: "split", enabled: !branch.current && current !== null && !busy });
     if (!branch.remote) {
-        items.push({ id: "push", title: t("branches.action.pushBranch"), icon: "branches-push", enabled: !busy });
+        items.push({ id: "push", title: t("branches.action.pushBranch"), icon: "github-panel:branches-push", enabled: !busy });
     }
     items.push({ kind: "separator" });
     if (pr !== undefined) {

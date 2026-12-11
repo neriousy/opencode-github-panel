@@ -14,17 +14,17 @@ const SMALL = Object.freeze({ size: 12, lineHeight: 18, color: "text-weak", noWr
  */
 function stateLook(item) {
     if (item.kind === "pr") {
-        if (item.state === "MERGED") return { icon: "pr-merged", color: "status-info" };
-        if (item.state === "CLOSED") return { icon: "pr-closed", color: "status-danger" };
-        if (item.draft) return { icon: "pr-draft", color: "icon-weak" };
-        return { icon: "pr-open", color: "status-success" };
+        if (item.state === "MERGED") return { icon: "github-panel:pr-merged", color: "status-info" };
+        if (item.state === "CLOSED") return { icon: "github-panel:pr-closed", color: "status-danger" };
+        if (item.draft) return { icon: "github-panel:pr-draft", color: "icon-weak" };
+        return { icon: "github-panel:pr-open", color: "status-success" };
     }
     if (item.state === "CLOSED") {
         return item.reason === "not_planned" || item.reason === "duplicate"
-            ? { icon: "issue-skipped", color: "icon-weak" }
-            : { icon: "issue-closed", color: "status-info" };
+            ? { icon: "github-panel:issue-skipped", color: "icon-weak" }
+            : { icon: "github-panel:issue-closed", color: "status-info" };
     }
-    return { icon: "issue-open", color: "status-success" };
+    return { icon: "github-panel:issue-open", color: "status-success" };
 }
 
 /** @param {{ kind: "issue" | "pr", state: string, draft?: boolean, reason?: string }} item @param {number} [size] */
@@ -90,12 +90,12 @@ function ago(app, when) {
 function runLook(status, conclusion) {
     /** @type {(icon: string, color: Color) => { icon: string, color: Color }} */
     const look = (icon, color) => ({ icon, color });
-    if (status !== "completed" && status !== "COMPLETED") return look("item-run", "status-warning");
+    if (status !== "completed" && status !== "COMPLETED") return look("github-panel:item-run", "status-warning");
     const c = String(conclusion).toLowerCase();
     if (c === "success") return look("circle-check", "status-success");
     if (c === "failure" || c === "timed_out" || c === "startup_failure" || c === "action_required") return look("circle-x", "status-danger");
     if (c === "cancelled") return look("circle-ban-sign", "icon-weak");
-    return look("item-run", "icon-weak");
+    return look("github-panel:item-run", "icon-weak");
 }
 
 /** @param {string} status @param {string} conclusion @param {number} [size] */

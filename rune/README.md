@@ -5,9 +5,10 @@ GitHub in the side panel. It draws with Rune's native `ui.*` nodes and talks to 
 in [`../src`](../src) over its `github-panel` RPC, so a repository on another machine works the
 same as a local one.
 
-This folder is the skeleton: the panel, the tabs, item tabs, commands, the session header chip,
-the RPC client, the query cache and the repository context. Tab bodies plug into `nav.views`
-(see [Adding a feature](#adding-a-feature)); until one is registered a tab reads *Coming soon*.
+It has every feature of the Electron panel (see the [main README](../README.md)): Changes, History,
+pull requests and issues, issue and pull request tabs with reviews, CI runs, the inbox, the agent's
+approval queue and composer pill, Start working, triage and GitHub links in the timeline. Each
+feature is a module in `features/` (see [Adding a feature](#adding-a-feature)).
 
 View ids follow the Electron definition (`src/definition.ts`): `changes`, `graph` (the
 History tab), `pulls` and `issues`.
@@ -30,6 +31,23 @@ scripts/rune-locales.ts   merges locales/src/*.json -> locales/en.json
 scripts/rune-requires.ts  checks every relative require resolves
 ```
 
+## Differences from the Electron panel
+
+Everything the Electron panel does is here, drawn with Rune's own nodes. Where Rune's plugin API has no equivalent,
+the closest one is used:
+
+- **Timeline mentions**: github.com links to issues, pull requests, runs and commits open their tab, and a message's
+  right-click menu has *Open in a new tab* and *Copy references*. Bare `#123` text isn't turned into a link and there
+  are no hover cards: Rune draws the timeline's Markdown itself and gives plugins no way to style or hover its text.
+  ⌘-click opens the tab too (link handlers don't see modifier keys); middle-click opens the browser.
+- **Quoting a selection** into the chat works where Rune offers it (the timeline's own toolbar); the panel's diffs,
+  logs and items have *Add to chat* instead.
+- **Inline review comments**: Rune's diff view has no line widgets, so review threads and draft comments are listed
+  under each file, and a new line comment is added with a small line / side / text form.
+- **Commit graph**: lanes and dots are exact; bends between lanes are stepped rather than smooth curves, and dashed
+  borders are solid.
+- **Long text** is folded by line count, since plugins can't measure laid-out text; job logs wrap long lines.
+- **Strings** are English. Relative times follow the app's language.
 ## Run it
 
 The Rune app keeps one process per data folder, so quit a running copy first; a second launch
