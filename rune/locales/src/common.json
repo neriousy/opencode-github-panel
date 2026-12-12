@@ -20,6 +20,7 @@
   "page.board": "Triage board",
   "page.inbox": "Inbox",
   "page.runs": "Workflow runs",
+  "panel.description": "Changes, history, pull requests and issues",
   "panel.title": "Git & GitHub",
   "repo.detached": "Detached HEAD",
   "repo.failed": "Couldn't read repository",

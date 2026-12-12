@@ -1,12 +1,13 @@
 // The panel's navigation. The main tab's body comes from `nav.views`, pages opened over the tabs
 // from `nav.pages`, and an issue, pull request, CI run or commit tab from `nav.itemTabs`.
 //
-// Item tabs are Rune instance tabs: `AddPanel` has a `list`, and `Layout.OpenPanel(panel, {
+// Item tabs are Rune instance tabs of the `tabs` panel: it has a `list`, and `Layout.OpenPanel("tabs", {
 // instance })` opens one tab per instance id, keyed `<plugin>:<instance>` in the session's strip.
 // The ids match the Electron tabs (src/tabs.ts): `ref~owner~repo~123`, `run~owner~repo~7`,
 // `commit~owner~repo~<sha>` (`~` appears in no GitHub owner or repo name).
 
 const PANEL = "main";
+const TABS_PANEL = "tabs";
 const { cap } = require("./limit.js");
 
 /**
@@ -91,7 +92,7 @@ function create(ctx, prefs, signals) {
         const current = session();
         page = undefined;
         if (current !== null) {
-            Layout.OpenPanel(PANEL, { sessionId: current.id, instance: tabId(target), mode: "select" });
+            Layout.OpenPanel(TABS_PANEL, { sessionId: current.id, instance: tabId(target), mode: "select" });
         }
         signals.nav.Fire();
     }

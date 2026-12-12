@@ -6,6 +6,7 @@ const ui = require("@opencode/ui");
 const format = require("../format.js");
 
 const PANEL = "main";
+const TABS_PANEL = "tabs";
 // The Electron view ids (src/definition.ts), with History as the graph; a feature registering
 // `nav.views.graph` plugs the History tab.
 const TABS = ["changes", "graph", "pulls", "issues"];
@@ -24,39 +25,47 @@ module.exports = { register, titleFor };
 function register(app) {
     const { ctx, t, nav } = app;
 
+    // Rune offers only single-tab panels in the + menu and the New tab view, so the main tab and
+    // the issue, pull request, run and commit tabs are two panels.
     ctx.AddPanel({
         id: PANEL,
         title: t("panel.title"),
+        description: t("panel.description"),
         icon: "github",
         order: 46,
         fallback: true,
         mobile: { title: t("panel.title"), order: 46, kind: "menu", icon: "github" },
-        // The main tab is instance `main`; item tabs keep the ids the Electron panel used.
+        label(view, props) {
+            return mainLabel(app, props);
+        },
+        render(view, props) {
+            return view.Memo(`ghp-${PANEL}`, `${version(app)}:${props.sessionId}:${props.active}:${props.placement}`, () => main(app, view, props));
+        },
+    });
+
+    ctx.AddPanel({
+        id: TABS_PANEL,
+        title: t("panel.title"),
+        icon: "github",
+        launcher: false,
+        // Item tabs keep the ids the Electron panel used.
         list(sessionId, open) {
             const tabs = [];
             for (const instance of open) {
-                if (instance === PANEL) {
-                    tabs.push({ instance, title: t("panel.title"), icon: "github", fallback: true });
-                    continue;
-                }
                 const target = nav.parseTab(instance);
                 if (target === undefined) {
                     continue;
                 }
-                const hint = nav.hint(instance);
-                tabs.push({ instance, title: titleFor(app, target), icon: iconFor(target, hint) });
+                tabs.push({ instance, title: titleFor(app, target), icon: iconFor(target, nav.hint(instance)) });
             }
             return tabs;
         },
         // The host reports a tab becoming selected here; a pending section or job is shown then.
         onFocus(props) {
-            const instance = props.instance === undefined ? PANEL : props.instance;
+            const instance = props.instance === undefined ? "" : props.instance;
             const target = nav.parseTab(instance);
-            if (target === undefined) {
-                return;
-            }
-            const want = nav.focus(instance);
-            if (want === undefined) {
+            const want = target === undefined ? undefined : nav.focus(instance);
+            if (target === undefined || want === undefined) {
                 return;
             }
             const apply = nav.focusers[target.kind];
@@ -65,11 +74,7 @@ function register(app) {
             }
         },
         label(view, props) {
-            const instance = props.instance;
-            if (instance === undefined || instance === PANEL) {
-                return mainLabel(app, props);
-            }
-            const target = nav.parseTab(instance);
+            const target = nav.parseTab(props.instance === undefined ? "" : props.instance);
             if (target === undefined) {
                 return null;
             }
@@ -77,11 +82,11 @@ function register(app) {
             return custom === undefined ? defaultLabel(app, props, target) : custom(view, props, target);
         },
         render(view, props) {
-            const instance = props.instance === undefined ? PANEL : props.instance;
+            const instance = props.instance === undefined ? "" : props.instance;
             // The props a tab body reads (its session and whether it is selected) belong in the
             // memo's version: a tab becoming selected is what hands it the keyboard.
             return view.Memo(`ghp-${instance}`, `${version(app)}:${props.sessionId}:${props.active}:${props.placement}`, () =>
-                instance === PANEL ? main(app, view, props) : item(app, view, props, instance)
+                item(app, view, props, instance)
             );
         },
     });
