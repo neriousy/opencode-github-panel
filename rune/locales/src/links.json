@@ -1,0 +1,17 @@
+{
+  "links.command.commit": "Git: Commit…",
+  "links.command.fetch": "Git: Fetch",
+  "links.command.pull": "Git: Pull",
+  "links.command.push": "Git: Push",
+  "links.dialog.commit": "Commit",
+  "links.dialog.confirm": "Commit",
+  "links.dialog.message": "Commit message",
+  "links.menu.copy": "Copy references",
+  "links.menu.open": "Open in a new tab",
+  "links.toast.copied": "Copied",
+  "links.toast.committed": "Committed",
+  "links.toast.fetched": "Fetched all remotes",
+  "links.toast.noRepo": "Open a session in a Git repository first.",
+  "links.toast.pulled": "Pulled",
+  "links.toast.pushed": "Pushed"
+}

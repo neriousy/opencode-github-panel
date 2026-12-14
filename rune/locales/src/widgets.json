@@ -1,0 +1,9 @@
+{
+  "state.open": "Open",
+  "state.closed": "Closed",
+  "state.merged": "Merged",
+  "state.draft": "Draft",
+  "state.notPlanned": "Not planned",
+  "state.duplicate": "Duplicate",
+  "action.retry": "Retry"
+}
