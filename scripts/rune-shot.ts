@@ -1,4 +1,4 @@
-// Runs the installed OpenCode (Rune) app headless and photographable: it launches a private
+// Runs the installed OpenCode Dev app headless and photographable: it launches a private
 // instance through OpenCode Drive's simulation endpoint (OPENCODE_DRIVE), with every folder under
 // a scratch RUNE_DIRS_ROOT and a --plugin-dir of your choice, then types, presses chords, clicks
 // elements by their visible text, and writes a PNG plus the UI element tree.
@@ -32,7 +32,7 @@
 //   --scale <n>                    Device pixels per point (default: 2).
 //   --theme dark|light             System appearance (default: dark).
 //   --timeout <seconds>            Startup and wait budget (default: 30).
-//   --binary <path>                Rune executable (default: /Applications/OpenCode (Rune).app).
+//   --binary <path>                Rune executable (default: /Applications/OpenCode Dev.app).
 //   --keys <chord[,chord]>         Press a chord: cmd+shift+g, enter, escape, ctrl+alt+r, ...
 //   --command <text>               Open the command palette, type text, run the matching command.
 //   --click <text>                 Click the first snapshot node whose label matches text.
@@ -56,9 +56,9 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path"
 
 const SCRIPT_DIR = import.meta.dir
 const REPO_ROOT = dirname(SCRIPT_DIR)
-const DEFAULT_BINARY = "/Applications/OpenCode (Rune).app/Contents/MacOS/opencode-desktop"
+const DEFAULT_BINARY = "/Applications/OpenCode Dev.app/Contents/MacOS/opencode-desktop"
 
-const HELP = `Runs OpenCode (Rune) headless with a plugin folder and captures its UI.
+const HELP = `Runs OpenCode Dev headless with a plugin folder and captures its UI.
 
 Usage:
   bun scripts/rune-shot.ts --plugin rune --dir /path/to/project --keys "cmd+shift+g" --wait 2 --out /tmp/shot

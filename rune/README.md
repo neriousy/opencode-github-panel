@@ -1,4 +1,4 @@
-# Git & GitHub for OpenCode (Rune)
+# Git & GitHub for OpenCode Dev
 
 The Rune half of this plugin: a Psychoscript (CommonJS) plugin that opens a session's Git and
 GitHub in the side panel. It draws with Rune's native `ui.*` nodes and talks to the server part
@@ -15,7 +15,7 @@ History tab), `pulls` and `issues`.
 
 ```
 rune/
-  plugin.toml          manifest (id github-panel, contract 1.19)
+  plugin.toml          manifest (id github-panel, contract 1.20)
   init.js              window half: builds `app`, registers feature modules
   rpc.js               github-panel RPC client: queue by rank, rpc.unavailable retries
   store.js             the per-window query cache (the TanStack replacement)
@@ -50,12 +50,12 @@ the closest one is used:
 - **Strings** are English. Relative times follow the app's language.
 ## Run it
 
-The Rune app keeps one process per data folder, so quit a running copy first; a second launch
+OpenCode Dev keeps one process per data folder, so quit a running copy first; a second launch
 hands its arguments to the running one and `--plugin-dir` is not read again. Run this from the
 repository root (the command writes `$PWD/rune` out in full when run elsewhere).
 
 ```sh
-"/Applications/OpenCode (Rune).app/Contents/MacOS/opencode-desktop" \
+"/Applications/OpenCode Dev.app/Contents/MacOS/opencode-desktop" \
   --plugin-dir "$PWD/rune" --plugin-hot
 ```
 
@@ -80,7 +80,8 @@ mkdir -p "$HOME/Library/Application Support/rune-opencode/plugins"
 ln -s "$PWD/rune" "$HOME/Library/Application Support/rune-opencode/plugins/github-panel"
 ```
 
-On first launch the app asks *Enable plugin "Git & GitHub"?*. The answer is kept for the files'
+On first launch the app asks *Enable plugin "Git & GitHub"?*. The panel needs `server-write` because
+even reading the repository uses a POST request to the server plugin. The answer is kept for the files'
 SHA-256, so an edit asks again (or reloads directly with `--plugin-hot`). Settings › Extensions ›
 Plugins can turn it off; removing the symlink uninstalls it.
 
