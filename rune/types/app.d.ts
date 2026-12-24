@@ -147,6 +147,8 @@ declare namespace GhPanel {
         listSort?: Record<string, string>;
         /** One-line rows in the pull request and issue lists. */
         compactRows?: boolean;
+        /** Show the split preview pane in Agent activity. */
+        activityPreview?: boolean;
         /** Long comments, bot comments and resolved threads start folded in item tabs. */
         foldItems?: boolean;
         /** Comment texts the user reuses, per repository. */

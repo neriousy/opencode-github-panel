@@ -33,7 +33,7 @@ function register(host) {
     ctx.AddDialog({
         id: "agent-edit",
         title: app.t("activity.dialog.title"),
-        size: "normal",
+        size: "tall",
         render: (view, props) => render(view, props),
     });
 }
@@ -72,14 +72,13 @@ function render(view, props) {
     const action = props.data.action;
     const kind = action.kind;
     return view.Memo("ghp-agent-edit", `${action.id}:${app.signals.changed.Version()}:${app.ctx.GetService("I18n").Locale().id}`, () => {
-        const children = [
-            ui.dialogHeader({
-                key: "ghp-agent-edit-header",
-                title: app.t("activity.dialog.title"),
-                description: `${action.repo}#${action.number} ${action.title}`,
-                wrapTitle: false,
-            }),
-        ];
+        const header = ui.dialogHeader({
+            key: "ghp-agent-edit-header",
+            title: app.t("activity.dialog.title"),
+            description: `${action.repo}#${action.number} ${action.title}`,
+            wrapTitle: false,
+        });
+        const children = [];
         if (kind === "close" && action.item !== "pr") {
             children.push(fieldLabel(app.t("activity.dialog.reason"), "ghp-agent-edit-reason-label"));
             children.push(reasonPicker(view));
@@ -90,7 +89,7 @@ function render(view, props) {
         }
         if (kind === "comment" || kind === "close" || kind === "reopen") {
             children.push(fieldLabel(app.t("activity.dialog.body"), "ghp-agent-edit-body-label"));
-            children.push(ui.field({ key: "ghp-agent-edit-body", editor: bodyEditor, multiline: true, h: 140, w: "full" }));
+            children.push(ui.field({ key: "ghp-agent-edit-body", editor: bodyEditor, multiline: true, h: 220, w: "full" }));
         }
         if (kind === "label" || kind === "assign") {
             children.push(fieldLabel(app.t("activity.dialog.add"), "ghp-agent-edit-add-label"));
@@ -110,7 +109,10 @@ function render(view, props) {
                 }),
             ])
         );
-        return ui.col({ key: "ghp-agent-edit", w: "full", gap: 8 }, children);
+        return ui.col({ key: "ghp-agent-edit", w: "full", gap: 0 }, [
+            header,
+            ui.col({ key: "ghp-agent-edit-fields", w: "full", gap: 8, px: 16, pt: 4, pb: 16 }, children),
+        ]);
     });
 }
 

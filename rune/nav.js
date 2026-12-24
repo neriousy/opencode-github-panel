@@ -90,7 +90,7 @@ function create(ctx, prefs, signals) {
     /** @param {GhPanel.TabTarget} target */
     function openTab(target) {
         const current = session();
-        page = undefined;
+        // Keep the main tab's open page (activity, inbox, runs): instance tabs live beside it.
         if (current !== null) {
             Layout.OpenPanel(TABS_PANEL, { sessionId: current.id, instance: tabId(target), mode: "select" });
         }

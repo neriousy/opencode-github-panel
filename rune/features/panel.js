@@ -39,7 +39,8 @@ function register(app) {
             return mainLabel(app, props);
         },
         render(view, props) {
-            return view.Memo(`ghp-${PANEL}`, `${version(app)}:${props.sessionId}:${props.active}:${props.placement}`, () => main(app, view, props));
+            const band = typeof props.width === "number" ? `${props.width >= 680 ? "w" : "n"}${Math.floor(props.width / 200)}` : "n0";
+            return view.Memo(`ghp-${PANEL}`, `${version(app)}:${props.sessionId}:${props.active}:${props.placement}:${band}`, () => main(app, view, props));
         },
     });
 

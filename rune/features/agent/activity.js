@@ -1,26 +1,20 @@
 // The agent activity page (src/activity.tsx ActivityView, TriageHeader, ActionRow): what the
-// agent proposed in the routed session, grouped by triage batch, with the note, the target item,
-// the status and the Approve, Skip, Edit, Undo and Retry actions; auto-run; triage progress; and
-// the y, n, e, a, u, o, j and k keys.
+// agent proposed in the routed session, grouped by triage batch, with a resizable split preview of
+// the full proposal and target issue/PR (or a full-width list), auto-run, triage progress, and the
+// y, n, e, a, u, o, p, j and k keys.
 
 const ui = require("@opencode/ui");
 const data = require("./data.js");
 const edit = require("./edit.js");
+const preview = require("./preview.js");
+const rowViews = require("./rows.js");
 const widgets = require("../../widgets.js");
-const { cap } = require("../../limit.js");
 
-
-const TITLE = Object.freeze({ size: 12, weight: "medium", lineHeight: 18, color: "text-chrome", noWrap: true, truncate: true });
+const SPLIT_WIDE_MIN = 680;
 const SMALL = Object.freeze({ size: 12, lineHeight: 18, color: "text-weak" });
-const FAINT = Object.freeze({ size: 12, lineHeight: 18, color: "text-faint", noWrap: true });
-const SECTION = Object.freeze({ size: 12, weight: "semibold", lineHeight: 18, color: "text-weak", noWrap: true, truncate: true });
-const WHAT = Object.freeze({ size: 12, lineHeight: 18, color: "text-base", wrap: true });
-const NOTE = Object.freeze({ size: 12, lineHeight: 18, color: "text-weak", wrap: true, maxLines: 3 });
-const BODY = Object.freeze({ size: 12, lineHeight: 18, color: "text-base", wrap: true });
-const TAG = Object.freeze({ size: 11, lineHeight: 16, color: "text-muted", noWrap: true });
 const HINT = Object.freeze({ size: 11, lineHeight: 16, color: "text-faint", noWrap: true, truncate: true });
 
-const KEYS = ["j", "k", "ArrowDown", "ArrowUp", "y", "n", "e", "a", "u", "o"];
+const KEYS = ["j", "k", "ArrowDown", "ArrowUp", "y", "n", "e", "a", "u", "o", "p"];
 
 // The page's own state, reset when it shows another session: the row j/k moved to, the row to
 // reveal, its foldable sections, the user's decisions to take back, and the bodies left open.
@@ -37,7 +31,7 @@ let focusPending = false;
 /** @param {GhPanel.App} app */
 function register(app) {
     layout = app.ctx.GetService("Layout");
-    app.nav.pages.activity = (view) => page(app, view);
+    app.nav.pages.activity = (view, props) => page(app, view, props);
 
     // Focus the page as it opens over the tabs, so y and n work at once; the panel's brain button
     // keeps the keyboard otherwise (Electron's page needed a click first).
@@ -89,8 +83,9 @@ function register(app) {
 /**
  * @param {GhPanel.App} app
  * @param {View} view
+ * @param {PanelProps | undefined} props
  */
-function page(app, view) {
+function page(app, view, props) {
     const sessionID = app.repo.sessionId();
     if (sessionID !== owner) {
         owner = sessionID;
@@ -99,10 +94,13 @@ function page(app, view) {
         folds.clear();
         history.length = 0;
         openBodies.clear();
+        preview.reset();
     }
+    const width = props !== undefined && typeof props.width === "number" ? props.width : 0;
+    const wide = width >= SPLIT_WIDE_MIN;
     const I18n = app.ctx.GetService("I18n");
-    const version = `${app.signals.changed.Version()}:${app.signals.nav.Version()}:${I18n.Locale().id}`;
-    return view.Memo("ghp-agent-activity", version, () => build(app, view, sessionID, version));
+    const version = `${app.signals.changed.Version()}:${app.signals.nav.Version()}:${I18n.Locale().id}:${wide ? "w" : "n"}:${Math.floor(width / 200)}`;
+    return view.Memo("ghp-agent-activity", version, () => build(app, view, sessionID, version, wide, width));
 }
 
 /**
@@ -110,8 +108,10 @@ function page(app, view) {
  * @param {View} view
  * @param {string | undefined} sessionID
  * @param {string} version
+ * @param {boolean} wide
+ * @param {number} width
  */
-function build(app, view, sessionID, version) {
+function build(app, view, sessionID, version, wide, width) {
     if (sessionID === undefined) {
         return ui.col({ key: "ghp-agent-activity", w: "full", grow: 1, minH: 0, center: true, pad: 24 }, [
             ui.text(app.t("activity.empty"), SMALL, { textAlign: "center", wrap: true }),
@@ -124,6 +124,9 @@ function build(app, view, sessionID, version) {
     const sections = sectionLists(actions);
     const flat = flatten(groups, sections);
     const rows = flat.filter((item) => item.kind === "action");
+    const proposed = rows.filter((item) => item.action.status === "proposed");
+    const multiRepo = new Set(actions.map((action) => action.repo)).size > 1;
+    const showPreview = app.prefs.get().activityPreview !== false;
     const active = rows.find((item) => item.action.id === activeId) === undefined
         ? (rows.length === 0 ? undefined : rows[0].action.id)
         : activeId;
@@ -134,6 +137,17 @@ function build(app, view, sessionID, version) {
         }
     }
 
+    const setPreview = (enabled) => {
+        const target = activeId ?? active;
+        if (target !== undefined) {
+            const idx = flat.findIndex((item) => item.kind === "action" && item.action.id === target);
+            if (idx !== -1) {
+                pendingScroll = idx;
+            }
+            focusPending = true;
+        }
+        app.prefs.set({ activityPreview: enabled });
+    };
     const takeBack = () => {
         const last = history.pop();
         if (last === undefined) {
@@ -147,9 +161,25 @@ function build(app, view, sessionID, version) {
             }
         });
     };
+    /** @param {string[]} ids @param {"approve" | "skip"} decision */
     const decideIds = (ids, decision) => {
         if (ids.length === 0) {
             return;
+        }
+        // When deciding the active proposal (by button or key), move to the next waiting proposal
+        // so the selection doesn't follow the decided item down into Running/Done.
+        if (active !== undefined && ids.includes(active)) {
+            const removed = new Set(ids);
+            const at = proposed.findIndex((item) => item.action.id === active);
+            if (at !== -1) {
+                const after = proposed.slice(at + 1).find((item) => !removed.has(item.action.id));
+                const before = after === undefined ? proposed.slice(0, at).reverse().find((item) => !removed.has(item.action.id)) : undefined;
+                const next = after ?? before;
+                if (next !== undefined) {
+                    activeId = next.action.id;
+                    pendingScroll = flat.indexOf(next);
+                }
+            }
         }
         history.push([...ids]);
         if (history.length > 50) {
@@ -173,7 +203,8 @@ function build(app, view, sessionID, version) {
         layout.Focus(`ghp-activity-row-${next.action.id}`);
     };
     const groupOf = (action) => groups.find((group) => group.list.some((item) => item.id === (action === undefined ? undefined : action.id))) ?? groups[0];
-    const current = rows.find((item) => item.action.id === active);
+    const currentIndex = rows.findIndex((item) => item.action.id === active);
+    const current = currentIndex === -1 ? undefined : rows[currentIndex];
     const onKey = (event) => {
         const key = event.keyName;
         if (key === "j" || key === "ArrowDown") {
@@ -184,7 +215,6 @@ function build(app, view, sessionID, version) {
             if (current === undefined || current.action.status !== "proposed") {
                 return;
             }
-            move(1);
             decideIds([current.action.id], key === "y" ? "approve" : "skip");
         } else if (key === "a") {
             const group = groupOf(current === undefined ? undefined : current.action);
@@ -201,32 +231,99 @@ function build(app, view, sessionID, version) {
             if (current !== undefined) {
                 openItem(app, current.action);
             }
+        } else if (key === "p") {
+            setPreview(!showPreview);
         }
     };
 
-    const children = [toolbar(app, view, entry, sessionID, takeBack)];
+    const scrollTo = pendingScroll;
+    pendingScroll = undefined;
+    const compact = showPreview && current !== undefined;
+    const children = [toolbar(app, view, entry, sessionID, takeBack, showPreview, wide, setPreview)];
     if (triage !== undefined) {
         children.push(triageHeader(app, actions, triage));
     }
     if (actions.length === 0) {
         children.push(stateView(app, entry, sessionID, triage !== undefined));
     } else {
+        const rowCtx = {
+            sessionID,
+            active,
+            compact,
+            multiRepo,
+            width,
+            openBodies,
+            isOpen: fold,
+            setOpen: (id, open) => {
+                folds.set(id, open);
+                app.signals.changed.Fire();
+            },
+            onSelect: (id) => {
+                activeId = id;
+                app.signals.changed.Fire();
+            },
+            onOpenItem: (action) => openItem(app, action),
+            onDecide: decideIds,
+            onPreview: (id) => {
+                activeId = id;
+                setPreview(true);
+            },
+        };
+        const list = ui.box({ key: "ghp-activity-rows", w: "full", h: "full", grow: 1, minW: 0, minH: 0 }, [
+            ui.virtualList({
+                key: compact ? "ghp-activity-list-compact" : "ghp-activity-list",
+                w: "full",
+                h: "full",
+                count: flat.length,
+                estimatedRowHeight: compact ? 68 : 132,
+                version: `${version}:${flat.length}:${compact ? "c" : "f"}`,
+                scrollToIndex: scrollTo,
+                rowKey: (index) => keyOf(flat[index]),
+                renderRow: (index) => rowViews.renderRow(app, view, flat[index], rowCtx),
+            }),
+        ]);
+        if (compact) {
+            const proposedIndex = proposed.findIndex((item) => item.action.id === current.action.id);
+            const nextRow = currentIndex + 1 < rows.length ? rows[currentIndex + 1] : undefined;
+            const detail = preview.pane(app, view, {
+                sessionID,
+                action: current.action,
+                nextAction: nextRow === undefined ? undefined : nextRow.action,
+                position: proposedIndex === -1 ? undefined : proposedIndex + 1,
+                total: proposed.length,
+                canPrev: currentIndex > 0,
+                canNext: currentIndex + 1 < rows.length,
+                onMove: move,
+                onDecide: decideIds,
+                onOpenItem: (action) => openItem(app, action),
+                statusLabel: (action) => rowViews.statusLabel(app, action),
+                statusColor: rowViews.statusColor,
+            });
+            children.push(
+                ui.box({ key: "ghp-activity-split-wrap", w: "full", grow: 1, minW: 0, minH: 0 }, [
+                    ui.splitPane(
+                        {
+                            key: wide ? "ghp-activity-split-h" : "ghp-activity-split-v",
+                            dir: wide ? "horizontal" : "vertical",
+                            size: wide ? 320 : 185,
+                            minSize: wide ? 230 : 120,
+                            maxSize: wide ? 520 : 420,
+                            w: "full",
+                            h: "full",
+                        },
+                        [list, detail]
+                    ),
+                ])
+            );
+        } else {
+            children.push(list);
+        }
         children.push(
-            ui.box({ key: "ghp-activity-rows", w: "full", grow: 1, minH: 0 }, [
-                ui.virtualList({
-                    key: "ghp-activity-list",
-                    w: "full",
-                    h: "full",
-                    count: flat.length,
-                    estimatedRowHeight: 96,
-                    version: `${version}:${flat.length}`,
-                    scrollToIndex: pendingScroll,
-                    rowKey: (index) => keyOf(flat[index]),
-                    renderRow: (index) => renderRow(app, view, sessionID, flat[index], active, decideIds),
-                }),
+            ui.col({ key: "ghp-activity-footer", w: "full", gap: 0 }, [
+                ui.divider({ key: "ghp-activity-footer-rule" }),
+                ui.box({ w: "full", px: 12, py: 6 }, [ui.text(app.t("activity.keys"), HINT, { key: "ghp-activity-keys", w: "full" })]),
             ])
         );
-        children.push(ui.text(app.t("activity.keys"), HINT, { key: "ghp-activity-keys", px: 12, py: 6 }));
     }
     return ui.frame(
         {
@@ -244,14 +341,17 @@ function build(app, view, sessionID, version) {
 }
 
 /**
- * The toolbar: auto-run for this session, a loader while reading, take back, refresh.
+ * The toolbar: auto-run for this session, a loader while reading, layout toggle, take back, refresh.
  * @param {GhPanel.App} app
  * @param {View} view
  * @param {GhPanel.QueryEntry<GhPanel.AgentQueue>} entry
  * @param {string} sessionID
  * @param {() => void} takeBack
+ * @param {boolean} showPreview
+ * @param {boolean} wide
+ * @param {(enabled: boolean) => void} setPreview
  */
-function toolbar(app, view, entry, sessionID, takeBack) {
+function toolbar(app, view, entry, sessionID, takeBack, showPreview, wide, setPreview) {
     const auto = entry.data !== undefined && entry.data.auto;
     const children = [
         ui.tooltip({ key: "ghp-activity-auto", side: "bottom" }, [
@@ -272,6 +372,17 @@ function toolbar(app, view, entry, sessionID, takeBack) {
     if (entry.loading && entry.data !== undefined) {
         children.push(ui.loader({ key: "ghp-activity-loading", size: 14 }));
     }
+    children.push(
+        ui.segmented({
+            key: "ghp-activity-layout",
+            value: showPreview ? "split" : "list",
+            items: [
+                { id: "split", key: "ghp-activity-layout-split", icon: wide ? "layout-right" : "layout-bottom", label: app.t("activity.layout.split") },
+                { id: "list", key: "ghp-activity-layout-list", icon: "bullet-list", label: app.t("activity.layout.list") },
+            ],
+            onChange: view.Handler((event) => setPreview(event.value === "split")),
+        })
+    );
     if (history.length > 0) {
         children.push(
             ui.iconButton({
@@ -351,7 +462,7 @@ function triageHeader(app, actions, triage) {
         counts.push({ text: ` · ${app.t("activity.triage.finished")}`, color: "status-success", weight: "medium" });
     }
     children.push(ui.rich(counts, { size: 12, lineHeight: 18, color: "text-muted", wrap: true, tabular: true }));
-    const rules = triageRules(triage);
+    const rules = triage.rules.trim();
     if (rules !== "") {
         const open = fold("triage-rules", false);
         children.push(
@@ -376,11 +487,6 @@ function triageHeader(app, actions, triage) {
         ...children,
         ui.divider({ key: "ghp-activity-triage-rule" }),
     ]);
-}
-
-/** The rules the run was given, trimmed. @param {GhPanel.AgentTriage} triage */
-function triageRules(triage) {
-    return triage.rules.trim();
 }
 
 /**
@@ -445,312 +551,6 @@ function keyOf(item) {
         return `ghp-activity-section-${item.section.id}`;
     }
     return `ghp-activity-row-${item.action.id}`;
-}
-
-/**
- * @param {GhPanel.App} app
- * @param {View} view
- * @param {string} sessionID
- * @param {any} item
- * @param {string | undefined} active
- * @param {(ids: string[], decision: "approve" | "skip") => void} decideIds
- */
-function renderRow(app, view, sessionID, item, active, decideIds) {
-    if (item.kind === "group") {
-        return groupHeader(app, view, item.group, decideIds);
-    }
-    if (item.kind === "section") {
-        return sectionHeader(app, item.section);
-    }
-    return actionRow(app, view, sessionID, item.action, active === item.action.id, decideIds);
-}
-
-/**
- * The header of a batch of proposals: its name and count, Skip all and Approve all.
- * @param {GhPanel.App} app
- * @param {View} view
- * @param {{ round: number | undefined, list: GhPanel.AgentAction[] }} group
- * @param {(ids: string[], decision: "approve" | "skip") => void} decideIds
- */
-function groupHeader(app, view, group, decideIds) {
-    const title = group.round === undefined ? app.t("activity.section.proposed") : app.t("activity.section.round", { round: group.round });
-    const ids = group.list.map((action) => action.id);
-    return ui.row({ key: `ghp-activity-group-${group.round}`, w: "full", gap: 6, align: "center", px: 10, pt: 8, pb: 4 }, [
-        ui.text(title, SECTION, { grow: 1, minW: 0 }),
-        ui.text(String(group.list.length), FAINT, { tabular: true }),
-        ui.button({
-            text: group.round === undefined ? app.t("activity.skipAll") : app.t("activity.skipBatch"),
-            size: "small",
-            variant: "ghost",
-            onPress: view.Handler(() => decideIds(ids, "skip")),
-        }),
-        ui.button({
-            text: group.round === undefined ? app.t("activity.approveAll") : app.t("activity.approveBatch"),
-            icon: "check",
-            size: "small",
-            variant: "contrast",
-            onPress: view.Handler(() => decideIds(ids, "approve")),
-        }),
-    ]);
-}
-
-/**
- * @param {GhPanel.App} app
- * @param {{ id: string, title: string, open: boolean, list: GhPanel.AgentAction[] }} section
- */
-function sectionHeader(app, section) {
-    const open = fold(section.id, section.open);
-    return ui.row(
-        {
-            key: `ghp-activity-section-${section.id}`,
-            role: "button",
-            label: app.t(section.title),
-            w: "full",
-            gap: 6,
-            align: "center",
-            px: 10,
-            pt: 8,
-            pb: 4,
-            hover: "surface-hover",
-            onPress: () => {
-                folds.set(section.id, !open);
-                app.signals.changed.Fire();
-            },
-        },
-        [
-            ui.icon(open ? "chevron-down" : "chevron-right", { size: 12, color: "icon-weak" }),
-            ui.text(app.t(section.title), SECTION, { grow: 1, minW: 0 }),
-            ui.text(String(section.list.length), FAINT, { tabular: true }),
-        ]
-    );
-}
-
-/**
- * One proposed, running, failed or done action.
- * @param {GhPanel.App} app
- * @param {View} view
- * @param {string} sessionID
- * @param {GhPanel.AgentAction} action
- * @param {boolean} active
- * @param {(ids: string[], decision: "approve" | "skip") => void} decideIds
- */
-function actionRow(app, view, sessionID, action, active, decideIds) {
-    const children = [rowLine(app, action)];
-    const what = [ui.text(data.describeAction(app, action), WHAT, { grow: 1, minW: 0 })];
-    if (action.edited) {
-        what.push(tag(app.t("activity.edited")));
-    }
-    if (action.source !== "tool") {
-        what.push(tag(app.t(action.undoOf ? "activity.source.undo" : `activity.source.${action.source}`)));
-    }
-    children.push(ui.row({ w: "full", gap: 6, align: "center", wrap: true }, what));
-    if (action.note !== "") {
-        children.push(ui.rich([{ text: action.note, italic: true }], NOTE, { key: `${action.id}-note` }));
-    }
-    if (action.payload.body !== undefined && action.payload.body !== "") {
-        children.push(bodyView(app, action));
-    }
-    if (action.error !== null && action.error !== "") {
-        children.push(ui.text(action.error, { size: 12, lineHeight: 18, color: "status-danger", wrap: true }));
-    }
-    children.push(buttons(app, view, sessionID, action, decideIds));
-    return ui.row(
-        {
-            key: `ghp-activity-row-${action.id}`,
-            w: "full",
-            align: "stretch",
-            fill: active ? "surface-1" : undefined,
-            hover: active ? undefined : "surface-hover",
-            onPress: () => {
-                activeId = action.id;
-                app.signals.changed.Fire();
-            },
-        },
-        [
-            ui.box({ key: `${action.id}-stripe`, w: 2, shrink: true, h: "full", fill: active ? "accent" : undefined, radius: 1 }),
-            ui.col({ key: `${action.id}-content`, grow: 1, minW: 0, gap: 3, px: 8, py: 8 }, children),
-        ]
-    );
-}
-
-/**
- * The item and its status.
- * @param {GhPanel.App} app
- * @param {GhPanel.AgentAction} action
- */
-function rowLine(app, action) {
-    const label = `${action.repo}#${action.number}`;
-    const children = [
-        ui.text(`#${action.number}`, FAINT),
-        ui.text(action.title === "" ? action.repo : action.title, TITLE, { w: 0, grow: 1, minW: 0 }),
-    ];
-    const line = [
-        ui.row(
-            {
-                key: `${action.id}-ref`,
-                role: "button",
-                label: `${label} ${action.title}`,
-                help: label,
-                w: 0,
-                grow: 1,
-                minW: 0,
-                gap: 6,
-                align: "center",
-                onPress: () => openItem(app, action),
-            },
-            children
-        ),
-    ];
-    if (action.status !== "proposed") {
-        line.push(ui.text(statusLabel(app, action), { size: 11, lineHeight: 16, color: statusColor(action), noWrap: true }));
-    }
-    return ui.row({ key: `${action.id}-line`, w: "full", gap: 8, align: "center" }, line);
-}
-
-/** @param {GhPanel.App} app @param {GhPanel.AgentAction} action */
-function statusLabel(app, action) {
-    if (action.status === "done" && action.result !== null && action.result.noop) {
-        return app.t("activity.noop");
-    }
-    return app.t(`activity.status.${action.status}`);
-}
-
-/** @param {GhPanel.AgentAction} action */
-function statusColor(action) {
-    if (action.status === "done") {
-        return "status-success";
-    }
-    if (action.status === "failed") {
-        return "status-danger";
-    }
-    if (action.status === "running" || action.status === "approved") {
-        return "status-info";
-    }
-    return "text-faint";
-}
-
-/**
- * @param {string} text
- */
-function tag(text) {
-    return ui.box({ key: `tag-${text}`, shrink: true, px: 6, radius: 8, fill: "surface-2" }, [ui.text(text, TAG)]);
-}
-
-/**
- * The comment the action would post: three lines until clicked, then all of it.
- * @param {GhPanel.App} app
- * @param {GhPanel.AgentAction} action
- */
-function bodyView(app, action) {
-    const open = openBodies.has(action.id);
-    return ui.row({ key: `${action.id}-body`, w: "full", align: "stretch" }, [
-        ui.box({ key: `${action.id}-body-rule`, w: 2, shrink: true, h: "full", fill: "border-weak", radius: 1 }),
-        ui.box(
-            {
-                key: `${action.id}-body-text`,
-                role: "button",
-                label: app.t("activity.dialog.body"),
-                w: 0,
-                grow: 1,
-                minW: 0,
-                pl: 8,
-                cursor: "pointer",
-                onPress: () => {
-                    if (open) {
-                        openBodies.delete(action.id);
-                    } else {
-                        openBodies.add(action.id);
-                        cap(openBodies, 200);
-                    }
-                    app.signals.changed.Fire();
-                },
-            },
-            [ui.text(action.payload.body === undefined ? "" : action.payload.body, BODY, { w: "full", maxLines: open ? undefined : 3 })]
-        ),
-    ]);
-}
-
-/**
- * The row's actions: Approve, Edit and Skip while it waits; a loader while it runs; Retry when it
- * failed; Undo when it is done and can be taken back; and GitHub once it has a URL.
- * @param {GhPanel.App} app
- * @param {View} view
- * @param {string} sessionID
- * @param {GhPanel.AgentAction} action
- * @param {(ids: string[], decision: "approve" | "skip") => void} decideIds
- */
-function buttons(app, view, sessionID, action, decideIds) {
-    const children = [];
-    if (action.status === "proposed") {
-        children.push(
-            ui.button({
-                key: `${action.id}-approve`,
-                text: app.t("activity.approve"),
-                icon: "check",
-                size: "small",
-                variant: "contrast",
-                onPress: view.Handler(() => decideIds([action.id], "approve")),
-            }),
-            ui.button({
-                key: `${action.id}-edit`,
-                text: app.t("activity.edit"),
-                icon: "edit",
-                size: "small",
-                variant: "ghost",
-                onPress: view.Handler(() => edit.open(app, action)),
-            }),
-            ui.button({
-                key: `${action.id}-skip`,
-                text: app.t("activity.skip"),
-                size: "small",
-                variant: "ghost",
-                onPress: view.Handler(() => decideIds([action.id], "skip")),
-            })
-        );
-    } else if (action.status === "running" || action.status === "approved") {
-        children.push(ui.loader({ key: `${action.id}-loader`, size: 14 }));
-    } else if (action.status === "failed") {
-        children.push(
-            ui.button({
-                key: `${action.id}-retry`,
-                text: app.t("activity.retry"),
-                icon: "refresh",
-                size: "small",
-                variant: "neutral",
-                onPress: view.Handler(() => {
-                    task.spawn(() => data.retry(app, sessionID, [action.id]));
-                }),
-            })
-        );
-    } else if (action.status === "done" && data.undoFor(action) !== undefined) {
-        children.push(
-            ui.button({
-                key: `${action.id}-undo`,
-                text: app.t("activity.undo"),
-                icon: "github-panel:agent-undo",
-                size: "small",
-                variant: "ghost",
-                onPress: view.Handler(() => {
-                    task.spawn(() => data.undo(app, sessionID, action.id));
-                }),
-            })
-        );
-    }
-    children.push(ui.spacer());
-    const url = action.result === null || action.result.url === undefined ? "" : action.result.url;
-    if (url !== "") {
-        children.push(
-            ui.iconButton({
-                key: `${action.id}-github`,
-                icon: "square-arrow-top-right",
-                label: app.t("activity.openOnGitHub"),
-                size: "small",
-                variant: "ghost",
-                onPress: view.Handler(() => app.ctx.GetService("System").OpenExternal(url)),
-            })
-        );
-    }
-    return ui.row({ key: `${action.id}-buttons`, w: "full", gap: 4, align: "center", wrap: true, pt: 2 }, children);
 }
 
 /** @param {GhPanel.App} app @param {GhPanel.AgentAction} action */

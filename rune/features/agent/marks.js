@@ -85,43 +85,34 @@ function dock(app, view, sessionID, action) {
         ]),
     ];
     if (action.note !== "") {
-        children.push(ui.text(action.note, { key: `${action.id}-dock-note`, size: 12, lineHeight: 18, color: "text-weak", noWrap: true, truncate: true, help: action.note }));
+        children.push(ui.text(action.note, { key: `${action.id}-dock-note`, size: 12, lineHeight: 18, color: "text-weak", wrap: true, pl: 20, pr: 6 }));
     }
     if (action.payload.body !== undefined && action.payload.body !== "") {
         const body = action.payload.body;
+        const canExpand = body.length > 140 || body.includes("\n");
+        const toggleLabel = app.t(open ? "item.showLess" : "item.showMore");
+        const toggle = () => {
+            if (open) {
+                expanded.delete(action.id);
+            } else {
+                expanded.add(action.id);
+                cap(expanded, 100);
+            }
+            app.signals.changed.Fire();
+        };
         children.push(
-            ui.row(
-                {
-                    key: `${action.id}-dock-body`,
-                    role: "button",
-                    label: body,
-                    w: "full",
-                    pl: 20,
-                    pr: 6,
-                    cursor: "pointer",
-                    onPress: () => {
-                        if (open) {
-                            expanded.delete(action.id);
-                        } else {
-                            expanded.add(action.id);
-                            cap(expanded, 100);
-                        }
-                        app.signals.changed.Fire();
-                    },
-                },
-                [
-                    ui.box({ key: `${action.id}-dock-body-scroll`, w: 0, grow: 1, minW: 0, maxH: open ? 180 : undefined, scrollY: open }, [
-                        ui.text(body, {
-                            size: 12,
-                            lineHeight: 18,
-                            color: "text-base",
-                            wrap: open,
-                            noWrap: !open,
-                            truncate: !open,
-                        }),
-                    ]),
-                ]
-            )
+            ui.col({ key: `${action.id}-dock-body`, w: "full", gap: 4, pl: 20, pr: 6, pb: 2, minW: 0 }, [
+                open
+                    ? ui.box({ key: `${action.id}-dock-body-scroll`, w: "full", minW: 0, maxH: 220, scrollY: true, px: 8, py: 6, radius: 6, fill: "bg-base", border: "border-weak" }, [
+                          ui.markdown({ key: `${action.id}-dock-body-md`, source: body, size: 12, lineHeight: 18, w: "full" }),
+                      ])
+                    : ui.text(body, { size: 12, lineHeight: 18, color: "text-base", wrap: true, maxLines: 2 }),
+                canExpand
+                    ? ui.box({ key: `${action.id}-dock-toggle`, role: "button", label: toggleLabel, cursor: "pointer", onPress: toggle }, [
+                          ui.text(toggleLabel, { size: 11, weight: "medium", lineHeight: 16, color: "text-interactive", noWrap: true }),
+                      ])
+                    : null,
+            ])
         );
     }
     return ui.col(
